@@ -59,6 +59,10 @@ class RailsPostProcessor {
         }
         // 2. マイグレーションファイルの補正
         this.patchMigration(table);
+        // 3. コントローラーを Api::V1 名前空間へ移動
+        this.namespaceController(table);
+        // 4. routes.rb を Api::V1 名前空間内のルーティングへ修正
+        this.patchRoutes(table);
     }
     toSnakeCase(str) {
         return str
@@ -99,6 +103,10 @@ class RailsPostProcessor {
             // 数値型制約の反映
             if (col.rails_type === "decimal") {
                 rules.push(col.null ? "numericality: { allow_nil: true }" : "numericality: true");
+            }
+            // 元の主キーに対する一意性制約の反映
+            if (col.original_primary_key) {
+                rules.push("uniqueness: true");
             }
             if (rules.length > 0) {
                 validations.push(`  validates :${col.name}, ${rules.join(", ")}`);
@@ -156,11 +164,13 @@ class RailsPostProcessor {
         // インデックスと外部キーの定義を差し込む
         let indexAndFkCode = "";
         for (const col of table.columns) {
-            // 元の主キー（_cdや_idなど）へのユニークインデックス追加
-            if (col.name.endsWith("_cd") || col.name.endsWith("_id")) {
-                // もし元々PKだった、あるいはユニークにすべきキーであれば
-                // 簡易的に _cd や _id がついたカラムにインデックスを貼る
+            // 元の主キーへのユニークインデックス追加
+            if (col.original_primary_key) {
                 indexAndFkCode += `    add_index :${table.table_name}, :${col.name}, unique: true\n`;
+            }
+            else if (col.foreign_key_to) {
+                // 外部キーへのインデックス追加 (非ユニーク)
+                indexAndFkCode += `    add_index :${table.table_name}, :${col.name}\n`;
             }
             // 外部キー制約の追加
             if (col.foreign_key_to && col.foreign_key_column) {
@@ -178,6 +188,85 @@ class RailsPostProcessor {
                 console.log(`Successfully patched migration: ${targetFile}`);
             }
         }
+    }
+    // rails generate scaffold で生成された素のコントローラー（app/controllers/xxx_controller.rb）を
+    // このプロジェクトの規約に合わせて Api::V1 名前空間へ移動する（既存の他APIコントローラーと同じ構成にする）
+    namespaceController(table) {
+        const routeName = this.generator.toRouteName(table.table_name);
+        const controllerFileName = `${routeName}_controller.rb`;
+        const srcPath = path.join(this.railsPath, "app", "controllers", controllerFileName);
+        const destDir = path.join(this.railsPath, "app", "controllers", "api", "v1");
+        const destPath = path.join(destDir, controllerFileName);
+        if (fs.existsSync(destPath)) {
+            console.log(`Controller already namespaced. Skipping: ${destPath}`);
+            return;
+        }
+        if (!fs.existsSync(srcPath)) {
+            console.warn(`Controller file not found: ${srcPath}`);
+            return;
+        }
+        const modelName = this.generator.toModelName(table.table_name);
+        const controllerClassName = `${this.generator.toPascalCase(routeName)}Controller`;
+        let content = fs.readFileSync(srcPath, "utf-8");
+        const classDefLine = `class ${controllerClassName} < ApplicationController`;
+        if (!content.includes(classDefLine)) {
+            console.warn(`Could not find controller class definition: ${classDefLine}. Skipping namespacing.`);
+            return;
+        }
+        // location: @tokuim -> location: [:api, :v1, @tokuim]
+        const snakeModelName = this.toSnakeCase(modelName);
+        const patchedContent = content.replace(new RegExp(`location:\\s+@${snakeModelName}\\b`, "g"), `location: [:api, :v1, @${snakeModelName}]`);
+        // クラス本体を4スペース分インデントし、Api::V1 モジュールでラップする
+        const indented = patchedContent
+            .split("\n")
+            .map((line) => (line.length > 0 ? `    ${line}` : line))
+            .join("\n");
+        const namespacedContent = `module Api\n  module V1\n${indented}  end\nend\n`;
+        if (!fs.existsSync(destDir)) {
+            fs.mkdirSync(destDir, { recursive: true });
+        }
+        fs.writeFileSync(destPath, namespacedContent, "utf-8");
+        fs.unlinkSync(srcPath);
+        console.log(`Namespaced controller for ${modelName} into: ${destPath}`);
+    }
+    // config/routes.rb: scaffold が追記したトップレベルの resources 定義を
+    // Api::V1 名前空間内のルーティングへ移動する
+    patchRoutes(table) {
+        const routesPath = path.join(this.railsPath, "config", "routes.rb");
+        if (!fs.existsSync(routesPath)) {
+            console.warn(`routes.rb not found: ${routesPath}`);
+            return;
+        }
+        const routeName = this.generator.toRouteName(table.table_name);
+        let content = fs.readFileSync(routesPath, "utf-8");
+        // トップレベルに scaffold が追記した "  resources :xxx" 行を除去
+        const topLevelPattern = new RegExp(`^  resources :${routeName}\\n`, "m");
+        const hadTopLevel = topLevelPattern.test(content);
+        if (hadTopLevel) {
+            content = content.replace(topLevelPattern, "");
+        }
+        // トップレベル行を除去した後もなお "resources :xxx" が残っていれば、
+        // 既に namespace :v1 内へ移設済みとみなす（冪等性の確保）
+        if (content.includes(`resources :${routeName}\n`)) {
+            console.log(`routes.rb already has resources :${routeName} under namespace :v1. Skipping.`);
+            if (hadTopLevel) {
+                fs.writeFileSync(routesPath, content, "utf-8");
+                console.log(`Removed duplicate top-level route for ${routeName} in routes.rb.`);
+            }
+            return;
+        }
+        const v1NamespaceMatch = content.match(/namespace :v1 do\n/);
+        if (!v1NamespaceMatch) {
+            console.warn("Could not find 'namespace :v1 do' block in routes.rb. Route not moved.");
+            if (hadTopLevel) {
+                fs.writeFileSync(routesPath, content, "utf-8");
+            }
+            return;
+        }
+        const insertPos = v1NamespaceMatch.index + v1NamespaceMatch[0].length;
+        content = content.slice(0, insertPos) + `      resources :${routeName}\n\n` + content.slice(insertPos);
+        fs.writeFileSync(routesPath, content, "utf-8");
+        console.log(`Moved route for ${routeName} into namespace :v1 in routes.rb.`);
     }
 }
 exports.RailsPostProcessor = RailsPostProcessor;

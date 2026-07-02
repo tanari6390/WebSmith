@@ -103,11 +103,12 @@ export type ${modelName}FormData = Omit<${modelName}, 'id' | 'created_at' | 'upd
 
   private buildHookCode(table: TableInfo): string {
     const modelName = this.generator.toModelName(table.table_name);
-    const apiPath = `/api/v1/${this.generator.toRouteName(table.table_name)}`;
+    const apiPath = `/v1/${this.generator.toRouteName(table.table_name)}`;
     const singularParam = this.generator.toSnakeCase(modelName);
 
     return `import { useState, useEffect } from 'react';
-import axios, { AxiosError } from 'axios';
+import { AxiosError } from 'axios';
+import apiClient from '../../../api/apiClient';
 import type { ${modelName}, ${modelName}FormData } from '../types';
 
 interface Use${modelName}ApiResult {
@@ -140,7 +141,7 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await axios.get<${modelName}[]>('${apiPath}');
+      const response = await apiClient.get<${modelName}[]>('${apiPath}');
       setDataList(response.data || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'データの取得に失敗しました'));
@@ -153,7 +154,7 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
     setIsLoading(true);
     setError(null);
     try {
-      await axios.post('${apiPath}', { ${singularParam}: data });
+      await apiClient.post('${apiPath}', { ${singularParam}: data });
       await fetchData();
     } catch (err) {
       setError(extractErrorMessage(err, 'データの登録に失敗しました'));
@@ -167,7 +168,7 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
     setIsLoading(true);
     setError(null);
     try {
-      await axios.put(\`${apiPath}/\${id}\`, { ${singularParam}: data });
+      await apiClient.put(\`${apiPath}/\${id}\`, { ${singularParam}: data });
       await fetchData();
     } catch (err) {
       setError(extractErrorMessage(err, 'データの更新に失敗しました'));
@@ -181,7 +182,7 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
     setIsLoading(true);
     setError(null);
     try {
-      await axios.delete(\`${apiPath}/\${id}\`);
+      await apiClient.delete(\`${apiPath}/\${id}\`);
       await fetchData();
     } catch (err) {
       setError(extractErrorMessage(err, 'データの削除に失敗しました'));
@@ -339,8 +340,7 @@ ${inputComponents}
       })
       .join("\n");
 
-    return `import React from 'react';
-import type { ${modelName} } from '../types';
+    return `import type { ${modelName} } from '../types';
 
 interface ${modelName}TableProps {
   data: ${modelName}[];
@@ -388,7 +388,7 @@ ${dataCells}
   private buildIndexCode(table: TableInfo): string {
     const modelName = this.generator.toModelName(table.table_name);
 
-    return `import React, { useState } from 'react';
+    return `import { useState } from 'react';
 import { use${modelName}Api } from './hooks/use${modelName}Api';
 import { ${modelName}Table } from './components/${modelName}Table';
 import { ${modelName}Form } from './components/${modelName}Form';

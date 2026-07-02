@@ -22,6 +22,7 @@ export class SchemaConverter {
         if (col.primary_key) {
           originalPks.push(col.name);
           convertedCol.primary_key = false;
+          convertedCol.original_primary_key = true;
         }
 
         convertedTable.columns.push(convertedCol);

@@ -52,89 +52,157 @@ class ReactGenerator {
         if (!fs.existsSync(outputDir)) {
             fs.mkdirSync(outputDir, { recursive: true });
         }
-        // 1. Hookの生成 (hooks/use[ModelName]Api.ts)
+        // 1. 型定義の生成 (types.ts) - any禁止のため全コンポーネントで共有する型
+        const typesContent = this.buildTypesCode(table);
+        fs.writeFileSync(path.join(outputDir, "types.ts"), typesContent, "utf-8");
+        // 2. Hookの生成 (hooks/use[ModelName]Api.ts)
         const hookContent = this.buildHookCode(table);
         const hookDir = path.join(outputDir, "hooks");
         if (!fs.existsSync(hookDir)) {
             fs.mkdirSync(hookDir, { recursive: true });
         }
         fs.writeFileSync(path.join(hookDir, `use${modelName}Api.ts`), hookContent, "utf-8");
-        // 2. Formコンポーネントの生成 (components/[ModelName]Form.tsx)
+        // 3. Formコンポーネントの生成 (components/[ModelName]Form.tsx)
         const formContent = this.buildFormCode(table);
         const compDir = path.join(outputDir, "components");
         if (!fs.existsSync(compDir)) {
             fs.mkdirSync(compDir, { recursive: true });
         }
         fs.writeFileSync(path.join(compDir, `${modelName}Form.tsx`), formContent, "utf-8");
-        // 3. Tableコンポーネントの生成 (components/[ModelName]Table.tsx)
+        // 4. Tableコンポーネントの生成 (components/[ModelName]Table.tsx)
         const tableContent = this.buildTableCode(table);
         fs.writeFileSync(path.join(compDir, `${modelName}Table.tsx`), tableContent, "utf-8");
-        // 4. メイン画面の生成 (index.tsx)
+        // 5. メイン画面の生成 (index.tsx)
         const indexContent = this.buildIndexCode(table);
         fs.writeFileSync(path.join(outputDir, "index.tsx"), indexContent, "utf-8");
         console.log(`Successfully generated React files for ${modelName} in: ${outputDir}`);
     }
+    // Rails型からTypeScript型へのマッピング
+    toTsType(railsType) {
+        switch (railsType) {
+            case "integer":
+            case "decimal":
+            case "float":
+                return "number";
+            case "boolean":
+                return "boolean";
+            case "date":
+            case "datetime":
+            case "text":
+            case "string":
+            default:
+                return "string";
+        }
+    }
+    // テーブル定義からエンティティ型・フォームデータ型を生成する (types.ts)
+    buildTypesCode(table) {
+        const modelName = this.generator.toModelName(table.table_name);
+        const editableColumns = table.columns.filter((col) => col.name !== "id" && col.name !== "created_at" && col.name !== "updated_at");
+        const fieldLines = editableColumns
+            .map((col) => {
+            const optional = col.null ? "?" : "";
+            return `  ${col.name}${optional}: ${this.toTsType(col.rails_type)};`;
+        })
+            .join("\n");
+        return `/**
+ * ${table.logical_name || modelName} エンティティの型定義
+ * ddl-converter によりスキーマから自動生成
+ */
+
+export interface ${modelName} {
+  id?: number;
+${fieldLines}
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type ${modelName}FormData = Omit<${modelName}, 'id' | 'created_at' | 'updated_at'>;
+`;
+    }
     buildHookCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
-        const apiPath = `/api/v1/${table.table_name}`;
+        const apiPath = `/v1/${this.generator.toRouteName(table.table_name)}`;
+        const singularParam = this.generator.toSnakeCase(modelName);
         return `import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { AxiosError } from 'axios';
+import apiClient from '../../../api/apiClient';
+import type { ${modelName}, ${modelName}FormData } from '../types';
 
-export function use${modelName}Api() {
-  const [dataList, setDataList] = useState<any[]>([]);
+interface Use${modelName}ApiResult {
+  dataList: ${modelName}[];
+  isLoading: boolean;
+  error: string | null;
+  fetchData: () => Promise<void>;
+  createData: (data: ${modelName}FormData) => Promise<void>;
+  updateData: (id: number, data: ${modelName}FormData) => Promise<void>;
+  deleteData: (id: number) => Promise<void>;
+}
+
+/**
+ * ${table.logical_name || modelName} の CRUD API を扱うカスタム Hook
+ * @returns データリストと各種操作関数
+ */
+export function use${modelName}Api(): Use${modelName}ApiResult {
+  const [dataList, setDataList] = useState<${modelName}[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const extractErrorMessage = (err: unknown, fallback: string): string => {
+    if (err instanceof AxiosError) {
+      return (err.response?.data as { message?: string } | undefined)?.message || err.message || fallback;
+    }
+    return fallback;
+  };
 
   const fetchData = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await axios.get('${apiPath}');
-      // RailsのAPI設計方針にあわせてレスポンスを展開
-      setDataList(response.data.data || response.data);
-    } catch (err: any) {
-      setError(err.message || 'データの取得に失敗しました');
+      const response = await apiClient.get<${modelName}[]>('${apiPath}');
+      setDataList(response.data || []);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'データの取得に失敗しました'));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const createData = async (data: any) => {
+  const createData = async (data: ${modelName}FormData) => {
     setIsLoading(true);
     setError(null);
     try {
-      await axios.post('${apiPath}', { ${table.table_name.replace(/s$/, "")}: data });
+      await apiClient.post('${apiPath}', { ${singularParam}: data });
       await fetchData();
-    } catch (err: any) {
-      setError(err.message || 'データの登録に失敗しました');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'データの登録に失敗しました'));
       throw err;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const updateData = async (id: any, data: any) => {
+  const updateData = async (id: number, data: ${modelName}FormData) => {
     setIsLoading(true);
     setError(null);
     try {
-      await axios.put(\`${apiPath}/\${id}\`, { ${table.table_name.replace(/s$/, "")}: data });
+      await apiClient.put(\`${apiPath}/\${id}\`, { ${singularParam}: data });
       await fetchData();
-    } catch (err: any) {
-      setError(err.message || 'データの更新に失敗しました');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'データの更新に失敗しました'));
       throw err;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const deleteData = async (id: any) => {
+  const deleteData = async (id: number) => {
     setIsLoading(true);
     setError(null);
     try {
-      await axios.delete(\`${apiPath}/\${id}\`);
+      await apiClient.delete(\`${apiPath}/\${id}\`);
       await fetchData();
-    } catch (err: any) {
-      setError(err.message || 'データの削除に失敗しました');
+    } catch (err) {
+      setError(extractErrorMessage(err, 'データの削除に失敗しました'));
       throw err;
     } finally {
       setIsLoading(false);
@@ -159,16 +227,22 @@ export function use${modelName}Api() {
     }
     buildFormCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
-        // フォーム用初期状態の作成
-        const stateFields = table.columns
-            .filter(col => col.name !== "id" && col.name !== "created_at" && col.name !== "updated_at")
-            .map(col => `  ${col.name}: ${col.rails_type === "boolean" ? "false" : "''"}`)
+        const editableColumns = table.columns.filter((col) => col.name !== "id" && col.name !== "created_at" && col.name !== "updated_at");
+        // フォーム用初期状態の作成（型ごとに適切な初期値を設定）
+        const stateFields = editableColumns
+            .map((col) => {
+            if (col.rails_type === "boolean")
+                return `  ${col.name}: false`;
+            if (this.toTsType(col.rails_type) === "number")
+                return `  ${col.name}: 0`;
+            return `  ${col.name}: ''`;
+        })
             .join(",\n");
-        const inputComponents = table.columns
-            .filter(col => col.name !== "id" && col.name !== "created_at" && col.name !== "updated_at")
+        const inputComponents = editableColumns
             .map(col => {
             const label = col.logical_name || col.name;
             const required = !col.null ? "required" : "";
+            const isNumber = this.toTsType(col.rails_type) === "number";
             if (col.rails_type === "boolean") {
                 return `      <div className="form-group checkbox">
         <label>
@@ -191,11 +265,22 @@ export function use${modelName}Api() {
         />
       </div>`;
             }
+            else if (isNumber) {
+                return `      <div className="form-group">
+        <label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label>
+        <input 
+          type="number" 
+          value={formData.${col.name}} 
+          onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value === '' ? ${col.null ? "undefined" : "0"} : Number(e.target.value) })} 
+          ${required}
+        />
+      </div>`;
+            }
             else {
                 return `      <div className="form-group">
         <label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label>
         <input 
-          type="${col.rails_type === "decimal" ? "number" : "text"}" 
+          type="text" 
           value={formData.${col.name}} 
           onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} 
           ${required}
@@ -205,17 +290,26 @@ export function use${modelName}Api() {
         })
             .join("\n\n");
         return `import React, { useState, useEffect } from 'react';
+import type { ${modelName}, ${modelName}FormData } from '../types';
 
 interface ${modelName}FormProps {
-  initialData?: any;
-  onSubmit: (data: any) => void;
+  initialData?: ${modelName};
+  onSubmit: (data: ${modelName}FormData) => void;
   onCancel: () => void;
 }
 
-export function ${modelName}Form({ initialData, onSubmit, onCancel }: ${modelName}FormProps) {
-  const [formData, setFormData] = useState<any>({
+const initialFormState: ${modelName}FormData = {
 ${stateFields}
-  });
+};
+
+/**
+ * ${table.logical_name || modelName} の新規作成・編集フォーム
+ * @param initialData 編集対象データ（新規作成時は undefined）
+ * @param onSubmit 保存時に呼ばれるコールバック
+ * @param onCancel キャンセル時に呼ばれるコールバック
+ */
+export function ${modelName}Form({ initialData, onSubmit, onCancel }: ${modelName}FormProps) {
+  const [formData, setFormData] = useState<${modelName}FormData>(initialFormState);
 
   useEffect(() => {
     if (initialData) {
@@ -257,14 +351,20 @@ ${inputComponents}
             return `            <td>{item.${col.name}}</td>`;
         })
             .join("\n");
-        return `import React from 'react';
+        return `import type { ${modelName} } from '../types';
 
 interface ${modelName}TableProps {
-  data: any[];
-  onEdit: (item: any) => void;
-  onDelete: (id: any) => void;
+  data: ${modelName}[];
+  onEdit: (item: ${modelName}) => void;
+  onDelete: (id: number) => void;
 }
 
+/**
+ * ${table.logical_name || modelName} の一覧テーブル
+ * @param data 表示するデータリスト
+ * @param onEdit 編集ボタン押下時のハンドラー
+ * @param onDelete 削除ボタン押下時のハンドラー
+ */
 export function ${modelName}Table({ data, onEdit, onDelete }: ${modelName}TableProps) {
   return (
     <table className="standard-table">
@@ -276,11 +376,11 @@ ${headers}
       </thead>
       <tbody>
         {data.map((item, idx) => (
-          <tr key={item.id || idx}>
+          <tr key={item.id ?? idx}>
 ${dataCells}
             <td>
               <button onClick={() => onEdit(item)} className="btn-sm btn-edit">編集</button>
-              <button onClick={() => onDelete(item.id)} className="btn-sm btn-delete">削除</button>
+              <button onClick={() => item.id !== undefined && onDelete(item.id)} className="btn-sm btn-delete">削除</button>
             </td>
           </tr>
         ))}
@@ -297,14 +397,19 @@ ${dataCells}
     }
     buildIndexCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
-        return `import React, { useState } from 'react';
+        return `import { useState } from 'react';
 import { use${modelName}Api } from './hooks/use${modelName}Api';
 import { ${modelName}Table } from './components/${modelName}Table';
 import { ${modelName}Form } from './components/${modelName}Form';
+import type { ${modelName}, ${modelName}FormData } from './types';
 
+/**
+ * ${table.logical_name || modelName} 管理ページ
+ * CRUD 操作を行うコンテナコンポーネント
+ */
 export default function ${modelName}Page() {
   const { dataList, isLoading, error, createData, updateData, deleteData } = use${modelName}Api();
-  const [editingItem, setEditingItem] = useState<any>(null);
+  const [editingItem, setEditingItem] = useState<${modelName} | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   const handleCreateNew = () => {
@@ -312,14 +417,14 @@ export default function ${modelName}Page() {
     setIsFormOpen(true);
   };
 
-  const handleEdit = (item: any) => {
+  const handleEdit = (item: ${modelName}) => {
     setEditingItem(item);
     setIsFormOpen(true);
   };
 
-  const handleFormSubmit = async (formData: any) => {
+  const handleFormSubmit = async (formData: ${modelName}FormData) => {
     try {
-      if (editingItem) {
+      if (editingItem?.id !== undefined) {
         await updateData(editingItem.id, formData);
       } else {
         await createData(formData);
@@ -330,7 +435,7 @@ export default function ${modelName}Page() {
     }
   };
 
-  const handleDelete = async (id: any) => {
+  const handleDelete = async (id: number) => {
     if (window.confirm('本当に削除しますか？')) {
       await deleteData(id);
     }
@@ -357,7 +462,7 @@ export default function ${modelName}Page() {
         </>
       ) : (
         <${modelName}Form 
-          initialData={editingItem} 
+          initialData={editingItem ?? undefined} 
           onSubmit={handleFormSubmit} 
           onCancel={() => setIsFormOpen(false)} 
         />

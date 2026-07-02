@@ -86,6 +86,11 @@ export class RailsPostProcessor {
         rules.push(col.null ? "numericality: { allow_nil: true }" : "numericality: true");
       }
 
+      // 元の主キーに対する一意性制約の反映
+      if (col.original_primary_key) {
+        rules.push("uniqueness: true");
+      }
+
       if (rules.length > 0) {
         validations.push(`  validates :${col.name}, ${rules.join(", ")}`);
       }
@@ -156,11 +161,12 @@ export class RailsPostProcessor {
     // インデックスと外部キーの定義を差し込む
     let indexAndFkCode = "";
     for (const col of table.columns) {
-      // 元の主キー（_cdや_idなど）へのユニークインデックス追加
-      if (col.name.endsWith("_cd") || col.name.endsWith("_id")) {
-        // もし元々PKだった、あるいはユニークにすべきキーであれば
-        // 簡易的に _cd や _id がついたカラムにインデックスを貼る
+      // 元の主キーへのユニークインデックス追加
+      if (col.original_primary_key) {
         indexAndFkCode += `    add_index :${table.table_name}, :${col.name}, unique: true\n`;
+      } else if (col.foreign_key_to) {
+        // 外部キーへのインデックス追加 (非ユニーク)
+        indexAndFkCode += `    add_index :${table.table_name}, :${col.name}\n`;
       }
 
       // 外部キー制約の追加
@@ -212,9 +218,15 @@ export class RailsPostProcessor {
       return;
     }
 
+    // location: @tokuim -> location: [:api, :v1, @tokuim]
+    const snakeModelName = this.toSnakeCase(modelName);
+    const patchedContent = content.replace(
+      new RegExp(`location:\\s+@${snakeModelName}\\b`, "g"),
+      `location: [:api, :v1, @${snakeModelName}]`
+    );
+
     // クラス本体を4スペース分インデントし、Api::V1 モジュールでラップする
-    const indented = content
-      .replace(classDefLine, `class ${controllerClassName} < ApplicationController`)
+    const indented = patchedContent
       .split("\n")
       .map((line) => (line.length > 0 ? `    ${line}` : line))
       .join("\n");

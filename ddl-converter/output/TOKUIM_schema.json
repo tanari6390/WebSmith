@@ -45,7 +45,8 @@
         "postgres_type": "numeric(8)",
         "null": false,
         "primary_key": false,
-        "precision": 8
+        "precision": 8,
+        "original_primary_key": true
       },
       {
         "name": "namej",
@@ -81,6 +82,8 @@
         "postgres_type": "numeric(8)",
         "null": false,
         "primary_key": false,
+        "foreign_key_to": "chikum",
+        "foreign_key_column": "cd",
         "precision": 8
       },
       {
@@ -99,6 +102,8 @@
         "postgres_type": "numeric(8)",
         "null": false,
         "primary_key": false,
+        "foreign_key_to": "gyosm",
+        "foreign_key_column": "cd",
         "precision": 8
       },
       {
@@ -317,6 +322,8 @@
         "postgres_type": "numeric(8)",
         "null": true,
         "primary_key": false,
+        "foreign_key_to": "bankm",
+        "foreign_key_column": "cd",
         "precision": 8
       },
       {

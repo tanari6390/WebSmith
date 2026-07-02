@@ -6,6 +6,7 @@ export interface ColumnInfo {
   postgres_type: string;
   null: boolean;
   primary_key: boolean;
+  original_primary_key?: boolean;
   limit?: number;
   precision?: number;
   scale?: number;

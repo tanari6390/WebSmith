@@ -159,13 +159,19 @@ export class DDLParser {
       const isNull = !/NOT\s+NULL/i.test(restOfLine);
       const isPk = /PRIMARY\s+KEY/i.test(restOfLine);
 
+      const refMatch = restOfLine.match(/REFERENCES\s+(?:[a-zA-Z0-9_"]+\.)?([a-zA-Z0-9_"]+)\s*\(\s*([a-zA-Z0-9_"]+)\s*\)/i);
+      const foreignKeyTo = refMatch ? refMatch[1].replace(/"/g, "").toLowerCase() : undefined;
+      const foreignKeyColumn = refMatch ? refMatch[2].replace(/"/g, "").toLowerCase() : undefined;
+
       columns.push({
         name: colName,
         original_type: originalType,
         rails_type: "", // 後段のコンバータで設定
         postgres_type: "", // 後段のコンバータで設定
         null: isNull,
-        primary_key: isPk
+        primary_key: isPk,
+        foreign_key_to: foreignKeyTo,
+        foreign_key_column: foreignKeyColumn
       });
     }
 

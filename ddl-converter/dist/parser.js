@@ -12,6 +12,12 @@ class DDLParser {
         cleaned = cleaned
             .split("\n")
             .map((line) => {
+            // Remove REM comments (Oracle style)
+            let remIndex = line.toUpperCase().indexOf("REM");
+            if (remIndex === 0 || (remIndex > 0 && /^\s+REM/i.test(line))) {
+                return "";
+            }
+            // Remove -- comments (SQL style)
             const index = line.indexOf("--");
             return index !== -1 ? line.substring(0, index) : line;
         })
@@ -68,13 +74,31 @@ class DDLParser {
         return statements;
     }
     parseCreateTable(stmt, tables) {
-        // CREATE TABLE [schema.]table_name ( ... )
-        const createTableRegex = /^CREATE\s+TABLE\s+(?:[a-zA-Z0-9_"]+\.)?([a-zA-Z0-9_"]+)\s*\(([\s\S]*)\)$/i;
-        const match = stmt.match(createTableRegex);
-        if (!match)
+        // CREATE TABLE [schema.]table_name ( ... ) [optional clauses]
+        // Extract table name and body (between outermost parentheses)
+        const tableNameMatch = stmt.match(/^CREATE\s+TABLE\s+(?:[a-zA-Z0-9_"]+\.)?([a-zA-Z0-9_"]+)/i);
+        if (!tableNameMatch)
             return;
-        const tableName = match[1].replace(/"/g, "").toLowerCase();
-        const body = match[2];
+        const tableName = tableNameMatch[1].replace(/"/g, "").toLowerCase();
+        // Find the opening and closing parentheses for the column definitions
+        const openParen = stmt.indexOf('(');
+        if (openParen === -1)
+            return;
+        let closeParen = -1;
+        let parenCount = 0;
+        for (let i = openParen; i < stmt.length; i++) {
+            if (stmt[i] === '(')
+                parenCount++;
+            if (stmt[i] === ')')
+                parenCount--;
+            if (parenCount === 0) {
+                closeParen = i;
+                break;
+            }
+        }
+        if (closeParen === -1)
+            return;
+        const body = stmt.substring(openParen + 1, closeParen);
         const columns = [];
         const lines = this.splitColumnLines(body);
         for (const line of lines) {
@@ -125,13 +149,18 @@ class DDLParser {
             const restOfLine = trimmedLine.substring(trimmedLine.toUpperCase().indexOf(originalType.toUpperCase()) + originalType.length);
             const isNull = !/NOT\s+NULL/i.test(restOfLine);
             const isPk = /PRIMARY\s+KEY/i.test(restOfLine);
+            const refMatch = restOfLine.match(/REFERENCES\s+(?:[a-zA-Z0-9_"]+\.)?([a-zA-Z0-9_"]+)\s*\(\s*([a-zA-Z0-9_"]+)\s*\)/i);
+            const foreignKeyTo = refMatch ? refMatch[1].replace(/"/g, "").toLowerCase() : undefined;
+            const foreignKeyColumn = refMatch ? refMatch[2].replace(/"/g, "").toLowerCase() : undefined;
             columns.push({
                 name: colName,
                 original_type: originalType,
                 rails_type: "", // 後段のコンバータで設定
                 postgres_type: "", // 後段のコンバータで設定
                 null: isNull,
-                primary_key: isPk
+                primary_key: isPk,
+                foreign_key_to: foreignKeyTo,
+                foreign_key_column: foreignKeyColumn
             });
         }
         tables.set(tableName, {
