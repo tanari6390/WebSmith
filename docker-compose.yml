@@ -1,0 +1,22 @@
+services:
+  ddl-converter:
+    build:
+      context: ./ddl-converter
+      dockerfile: Dockerfile
+    image: ddl-converter:latest
+    # Usage example:
+    #   docker-compose run --rm ddl-converter \
+    #     -i /input/schema.ddl \
+    #     -o /output/schema.json \
+    #     --rails-path /rails \
+    #     --react-path /react \
+    #     --execute
+    #
+    # Mount your DDL files, output dir, and target project paths as volumes.
+    # Volumes are intentionally left empty here — specify them at runtime:
+    #   docker-compose run --rm \
+    #     -v /path/to/ddl:/input \
+    #     -v /path/to/output:/output \
+    #     -v /path/to/project/back:/rails \
+    #     -v /path/to/project/front:/react \
+    #     ddl-converter -i /input/schema.ddl -o /output/schema.json --rails-path /rails --react-path /react --execute

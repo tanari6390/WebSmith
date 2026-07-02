@@ -1,0 +1,84 @@
+{
+  "screen_name": "UserForm",
+  "logical_screen_name": "ユーザー登録画面",
+  "target_table": "m_users",
+  "events": [
+    {
+      "event_name": "UserForm_Load",
+      "trigger": "画面ロード時 (フォーム読み込み時)",
+      "ui_actions": [
+        "コンボボックス (cmbRole) の選択肢をクリアする",
+        "データベースから取得した役割一覧をコンボボックス (cmbRole) のアイテムとして追加する",
+        "エラー発生時にエラーメッセージボックスを表示する"
+      ],
+      "validation_rules": [],
+      "business_logics": [
+        {
+          "description": "役割一覧の取得",
+          "sql": "SELECT role_cd, role_name FROM m_roles ORDER BY role_cd",
+          "params": []
+        }
+      ]
+    },
+    {
+      "event_name": "txtUserCd_LostFocus",
+      "trigger": "ユーザーコードの入力フィールドからフォーカスが外れたとき",
+      "ui_actions": [
+        "重複があった場合、警告メッセージボックスを表示する",
+        "重複があった場合、ユーザーコード入力フィールド (txtUserCd) にフォーカスを設定する",
+        "エラー発生時にエラーメッセージボックスを表示する"
+      ],
+      "validation_rules": [],
+      "business_logics": [
+        {
+          "description": "ユーザーコードの重複チェック。仕様上の注意点: 入力値が空の場合はチェック処理をスキップする。重複レコードが存在する場合は警告を表示してフォーカスを戻す。",
+          "sql": "SELECT COUNT(*) FROM m_users WHERE user_cd = :user_cd",
+          "params": [
+            "user_cd"
+          ]
+        }
+      ]
+    },
+    {
+      "event_name": "btnSave_Click",
+      "trigger": "保存ボタンがクリックされたとき",
+      "ui_actions": [
+        "バリデーションエラー時に警告メッセージボックスを表示し、エラーとなったコントロールにフォーカスを設定する",
+        "コンボボックス (cmbRole) の選択項目から役割コードを取得する",
+        "登録成功時に情報メッセージボックスを表示する",
+        "登録成功時に画面の DialogResult を OK に設定し、画面を閉じる",
+        "エラー発生時にエラーメッセージボックスを表示する"
+      ],
+      "validation_rules": [
+        {
+          "field": "txtUserCd",
+          "rule": "必須入力",
+          "message": "ユーザーコードを入力してください。"
+        },
+        {
+          "field": "txtUserName",
+          "rule": "必須入力",
+          "message": "ユーザー名を入力してください。"
+        },
+        {
+          "field": "txtSalary",
+          "rule": "数値制限 (Decimal)",
+          "message": "給与額には数値を入力してください。"
+        }
+      ],
+      "business_logics": [
+        {
+          "description": "ユーザー情報の新規登録。仕様上の注意点: 年齢 (age) カラムには NULL を、有効フラグ (is_active) には固定値 '1' を、作成日時 (created_at) には SQL サーバーの現在時刻 (GETDATE()) を設定して登録する。",
+          "sql": "INSERT INTO m_users (user_cd, user_name, role_cd, salary, age, is_active, remarks, created_at) VALUES (:user_cd, :user_name, :role_cd, :salary, NULL, '1', :remarks, GETDATE())",
+          "params": [
+            "user_cd",
+            "user_name",
+            "role_cd",
+            "salary",
+            "remarks"
+          ]
+        }
+      ]
+    }
+  ]
+}

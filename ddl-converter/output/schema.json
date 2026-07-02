@@ -1,0 +1,138 @@
+[
+  {
+    "table_name": "m_roles",
+    "logical_name": "役割マスタ",
+    "columns": [
+      {
+        "name": "role_cd",
+        "original_type": "VARCHAR2(3)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(3)",
+        "null": false,
+        "primary_key": false,
+        "logical_name": "役割コード",
+        "limit": 3
+      },
+      {
+        "name": "role_name",
+        "original_type": "VARCHAR2(50)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(50)",
+        "null": false,
+        "primary_key": false,
+        "logical_name": "役割名",
+        "limit": 50
+      },
+      {
+        "name": "created_at",
+        "original_type": "DATE",
+        "rails_type": "datetime",
+        "postgres_type": "timestamp",
+        "null": true,
+        "primary_key": false
+      },
+      {
+        "name": "updated_at",
+        "original_type": "DATE",
+        "rails_type": "datetime",
+        "postgres_type": "timestamp",
+        "null": true,
+        "primary_key": false
+      }
+    ]
+  },
+  {
+    "table_name": "m_users",
+    "logical_name": "ユーザーマスタ",
+    "columns": [
+      {
+        "name": "user_cd",
+        "original_type": "VARCHAR2(10)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(10)",
+        "null": false,
+        "primary_key": false,
+        "logical_name": "ユーザーコード",
+        "limit": 10
+      },
+      {
+        "name": "user_name",
+        "original_type": "VARCHAR2(50)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(50)",
+        "null": false,
+        "primary_key": false,
+        "logical_name": "ユーザー名",
+        "limit": 50
+      },
+      {
+        "name": "role_cd",
+        "original_type": "VARCHAR2(3)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(3)",
+        "null": true,
+        "primary_key": false,
+        "foreign_key_to": "m_roles",
+        "foreign_key_column": "role_cd",
+        "logical_name": "役割コード",
+        "limit": 3
+      },
+      {
+        "name": "salary",
+        "original_type": "NUMBER(10, 2)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(10,2)",
+        "null": true,
+        "primary_key": false,
+        "logical_name": "給与額",
+        "precision": 10,
+        "scale": 2
+      },
+      {
+        "name": "age",
+        "original_type": "NUMBER(3)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(3)",
+        "null": true,
+        "primary_key": false,
+        "logical_name": "年齢",
+        "precision": 3
+      },
+      {
+        "name": "is_active",
+        "original_type": "CHAR(1)",
+        "rails_type": "string",
+        "postgres_type": "char(1)",
+        "null": true,
+        "primary_key": false,
+        "logical_name": "有効フラグ",
+        "limit": 1
+      },
+      {
+        "name": "remarks",
+        "original_type": "CLOB",
+        "rails_type": "text",
+        "postgres_type": "text",
+        "null": true,
+        "primary_key": false,
+        "logical_name": "備考"
+      },
+      {
+        "name": "created_at",
+        "original_type": "TIMESTAMP",
+        "rails_type": "datetime",
+        "postgres_type": "timestamp",
+        "null": true,
+        "primary_key": false
+      },
+      {
+        "name": "updated_at",
+        "original_type": "TIMESTAMP",
+        "rails_type": "datetime",
+        "postgres_type": "timestamp",
+        "null": true,
+        "primary_key": false
+      }
+    ]
+  }
+]

@@ -1,0 +1,865 @@
+[
+  {
+    "table_name": "tokuim",
+    "columns": [
+      {
+        "name": "entdate",
+        "original_type": "CHAR(12)",
+        "rails_type": "string",
+        "postgres_type": "char(12)",
+        "null": true,
+        "primary_key": false,
+        "limit": 12
+      },
+      {
+        "name": "entclt",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "edtdate",
+        "original_type": "CHAR(12)",
+        "rails_type": "string",
+        "postgres_type": "char(12)",
+        "null": true,
+        "primary_key": false,
+        "limit": 12
+      },
+      {
+        "name": "edtclt",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": false,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "namej",
+        "original_type": "VARCHAR2(60)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(60)",
+        "null": true,
+        "primary_key": false,
+        "limit": 60
+      },
+      {
+        "name": "namea",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "snamej",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "chiku_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": false,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "staff_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": false,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "gyos_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": false,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "post",
+        "original_type": "VARCHAR2(10)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(10)",
+        "null": true,
+        "primary_key": false,
+        "limit": 10
+      },
+      {
+        "name": "addr1",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "addr2",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "tel",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "fax",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "email",
+        "original_type": "VARCHAR2(80)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(80)",
+        "null": true,
+        "primary_key": false,
+        "limit": 80
+      },
+      {
+        "name": "kessai",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "tegataday",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "limitp",
+        "original_type": "NUMBER(17,3)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(17,3)",
+        "null": true,
+        "primary_key": false,
+        "precision": 17,
+        "scale": 3
+      },
+      {
+        "name": "feos",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "fchkdgt",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "dennolen",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "fdennozero",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "chkdgttyp",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "fnohinx",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "fseikyux",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "fmanual",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "nohinsyotype",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": false,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "nohinsyotime",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": false,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "seikyusyotype",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": false,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "taxfract",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": false,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "taxcalc",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": false,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "discount",
+        "original_type": "NUMBER(17,3)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(17,3)",
+        "null": true,
+        "primary_key": false,
+        "precision": 17,
+        "scale": 3
+      },
+      {
+        "name": "bank_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "kozatyp",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "kozano",
+        "original_type": "NUMBER(7)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(7)",
+        "null": true,
+        "primary_key": false,
+        "precision": 7
+      },
+      {
+        "name": "kaisyu",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "tokkbn",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "addr1a",
+        "original_type": "VARCHAR2(25)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(25)",
+        "null": true,
+        "primary_key": false,
+        "limit": 25
+      },
+      {
+        "name": "addr2a",
+        "original_type": "VARCHAR2(25)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(25)",
+        "null": true,
+        "primary_key": false,
+        "limit": 25
+      },
+      {
+        "name": "jnamea",
+        "original_type": "VARCHAR2(5)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(5)",
+        "null": true,
+        "primary_key": false,
+        "limit": 5
+      },
+      {
+        "name": "daihyoj",
+        "original_type": "VARCHAR2(16)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(16)",
+        "null": true,
+        "primary_key": false,
+        "limit": 16
+      },
+      {
+        "name": "zen_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "seikyu_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "unso_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "fshohin_cd",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "cdbkbn",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "seigakutype",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "kaihouj",
+        "original_type": "VARCHAR2(4)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(4)",
+        "null": true,
+        "primary_key": false,
+        "limit": 4
+      },
+      {
+        "name": "kaisyuj",
+        "original_type": "VARCHAR2(4)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(4)",
+        "null": true,
+        "primary_key": false,
+        "limit": 4
+      },
+      {
+        "name": "nebper",
+        "original_type": "NUMBER(4,3)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4,3)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4,
+        "scale": 3
+      },
+      {
+        "name": "tegday",
+        "original_type": "NUMBER(3)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(3)",
+        "null": true,
+        "primary_key": false,
+        "precision": 3
+      },
+      {
+        "name": "tegsdate",
+        "original_type": "VARCHAR2(8)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(8)",
+        "null": true,
+        "primary_key": false,
+        "limit": 8
+      },
+      {
+        "name": "rsyukbn",
+        "original_type": "NUMBER(2)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(2)",
+        "null": true,
+        "primary_key": false,
+        "precision": 2
+      },
+      {
+        "name": "rnamej",
+        "original_type": "VARCHAR2(60)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(60)",
+        "null": true,
+        "primary_key": false,
+        "limit": 60
+      },
+      {
+        "name": "rpost",
+        "original_type": "VARCHAR2(10)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(10)",
+        "null": true,
+        "primary_key": false,
+        "limit": 10
+      },
+      {
+        "name": "raddr1",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "raddr2",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "rtel",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "rfax",
+        "original_type": "VARCHAR2(20)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(20)",
+        "null": true,
+        "primary_key": false,
+        "limit": 20
+      },
+      {
+        "name": "remail",
+        "original_type": "VARCHAR2(80)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(80)",
+        "null": true,
+        "primary_key": false,
+        "limit": 80
+      },
+      {
+        "name": "frtokbun",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "staff_cd2",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "staff_cd3",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "smemo",
+        "original_type": "VARCHAR2(100)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(100)",
+        "null": true,
+        "primary_key": false,
+        "limit": 100
+      },
+      {
+        "name": "memo",
+        "original_type": "VARCHAR2(30)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(30)",
+        "null": true,
+        "primary_key": false,
+        "limit": 30
+      },
+      {
+        "name": "haibdate",
+        "original_type": "VARCHAR2(8)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(8)",
+        "null": true,
+        "primary_key": false,
+        "limit": 8
+      },
+      {
+        "name": "namej2",
+        "original_type": "VARCHAR2(60)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(60)",
+        "null": true,
+        "primary_key": false,
+        "limit": 60
+      },
+      {
+        "name": "attn",
+        "original_type": "VARCHAR2(30)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(30)",
+        "null": true,
+        "primary_key": false,
+        "limit": 30
+      },
+      {
+        "name": "addr3",
+        "original_type": "VARCHAR2(60)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(60)",
+        "null": true,
+        "primary_key": false,
+        "limit": 60
+      },
+      {
+        "name": "tuka",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "terms",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "from1",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "via1",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "to1",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "payment",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "hennamej",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "aitecda",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "aitecdj",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "ememo",
+        "original_type": "VARCHAR2(200)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(200)",
+        "null": true,
+        "primary_key": false,
+        "limit": 200
+      },
+      {
+        "name": "fjusyohen",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "buka_cd1",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "buka_cd2",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "buka_cd3",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "casemark",
+        "original_type": "VARCHAR2(200)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(200)",
+        "null": true,
+        "primary_key": false,
+        "limit": 200
+      },
+      {
+        "name": "fkaisyuannai",
+        "original_type": "NUMBER(1)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(1)",
+        "null": true,
+        "primary_key": false,
+        "precision": 1
+      },
+      {
+        "name": "tegajo",
+        "original_type": "NUMBER(9)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(9)",
+        "null": true,
+        "primary_key": false,
+        "precision": 9
+      },
+      {
+        "name": "soko_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "edate",
+        "original_type": "VARCHAR2(8)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(8)",
+        "null": true,
+        "primary_key": false,
+        "limit": 8
+      },
+      {
+        "name": "simekbn",
+        "original_type": "NUMBER(4)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(4)",
+        "null": true,
+        "primary_key": false,
+        "precision": 4
+      },
+      {
+        "name": "termsplace",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      },
+      {
+        "name": "freight",
+        "original_type": "VARCHAR2(30)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(30)",
+        "null": true,
+        "primary_key": false,
+        "limit": 30
+      },
+      {
+        "name": "notify",
+        "original_type": "VARCHAR2(40)",
+        "rails_type": "string",
+        "postgres_type": "varchar2(40)",
+        "null": true,
+        "primary_key": false,
+        "limit": 40
+      },
+      {
+        "name": "nohin_cd",
+        "original_type": "NUMBER(8)",
+        "rails_type": "decimal",
+        "postgres_type": "numeric(8)",
+        "null": true,
+        "primary_key": false,
+        "precision": 8
+      }
+    ]
+  }
+]

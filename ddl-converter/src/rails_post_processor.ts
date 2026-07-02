@@ -1,0 +1,277 @@
+import * as fs from "fs";
+import * as path from "path";
+import { TableInfo, ColumnInfo } from "./types";
+import { CodeGenerator } from "./generator";
+
+export class RailsPostProcessor {
+  private railsPath: string;
+  private generator: CodeGenerator;
+
+  constructor(railsPath: string) {
+    this.railsPath = path.resolve(railsPath);
+    this.generator = new CodeGenerator();
+  }
+
+  // Railsプロジェクトに対してScaffoldを実行し、後処理パッチを適用する
+  public processTable(table: TableInfo) {
+    const modelName = this.generator.toModelName(table.table_name);
+    const modelFileName = this.toSnakeCase(modelName) + ".rb";
+    const modelFilePath = path.join(this.railsPath, "app", "models", modelFileName);
+
+    // 1. モデルファイルの補正
+    if (fs.existsSync(modelFilePath)) {
+      console.log(`Processing model file: ${modelFilePath}`);
+      this.patchModel(modelFilePath, table);
+    } else {
+      console.warn(`Model file not found: ${modelFilePath}`);
+    }
+
+    // 2. マイグレーションファイルの補正
+    this.patchMigration(table);
+
+    // 3. コントローラーを Api::V1 名前空間へ移動
+    this.namespaceController(table);
+
+    // 4. routes.rb を Api::V1 名前空間内のルーティングへ修正
+    this.patchRoutes(table);
+  }
+
+  private toSnakeCase(str: string): string {
+    return str
+      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
+      .replace(/([a-z\d])([A-Z])/g, "$1_$2")
+      .toLowerCase();
+  }
+
+  private patchModel(filePath: string, table: TableInfo) {
+    let content = fs.readFileSync(filePath, "utf-8");
+
+    // 重複適用を防ぐチェック
+    if (content.includes("self.table_name =")) {
+      console.log("Model already patched. Skipping.");
+      return;
+    }
+
+    const modelName = this.generator.toModelName(table.table_name);
+    const classDefLine = `class ${modelName} < ApplicationRecord`;
+    const index = content.indexOf(classDefLine);
+
+    if (index === -1) {
+      console.warn(`Could not find class definition: ${classDefLine}`);
+      return;
+    }
+
+    // パッチ内容の組み立て
+    let patch = `\n  self.table_name = "${table.table_name}"\n`;
+
+    // バリデーションの追加
+    const validations: string[] = [];
+    for (const col of table.columns) {
+      if (col.name === "id") continue;
+
+      const rules: string[] = [];
+      
+      // NOT NULL制約の反映 (Boolean以外)
+      if (!col.null && col.rails_type !== "boolean") {
+        rules.push("presence: true");
+      }
+      
+      // 文字数制限の反映
+      if (col.rails_type === "string" && col.limit) {
+        rules.push(`length: { maximum: ${col.limit} }`);
+      }
+      
+      // 数値型制約の反映
+      if (col.rails_type === "decimal") {
+        rules.push(col.null ? "numericality: { allow_nil: true }" : "numericality: true");
+      }
+
+      if (rules.length > 0) {
+        validations.push(`  validates :${col.name}, ${rules.join(", ")}`);
+      }
+    }
+
+    if (validations.length > 0) {
+      patch += `\n  # Validations\n${validations.join("\n")}\n`;
+    }
+
+    // アソシエーション（外部キー）の追加
+    const associations: string[] = [];
+    for (const col of table.columns) {
+      if (col.foreign_key_to) {
+        const refModelName = this.generator.toModelName(col.foreign_key_to);
+        const associationName = col.name.replace(/_cd$|_id$/, "");
+        associations.push(
+          `  belongs_to :${associationName}, class_name: "${refModelName}", foreign_key: "${col.name}", optional: true`
+        );
+      }
+    }
+
+    if (associations.length > 0) {
+      patch += `\n  # Associations\n${associations.join("\n")}\n`;
+    }
+
+    // クラス定義の直後にパッチを挿入
+    const insertPos = index + classDefLine.length;
+    const patchedContent = content.substring(0, insertPos) + patch + content.substring(insertPos);
+    
+    fs.writeFileSync(filePath, patchedContent, "utf-8");
+    console.log(`Successfully patched model: ${modelName}`);
+  }
+
+  private patchMigration(table: TableInfo) {
+    // db/migrate 以下の該当するマイグレーションファイルを検索
+    const migrateDir = path.join(this.railsPath, "db", "migrate");
+    if (!fs.existsSync(migrateDir)) {
+      console.warn("db/migrate directory not found.");
+      return;
+    }
+
+    const modelName = this.generator.toModelName(table.table_name);
+    const snakeModelName = this.toSnakeCase(modelName);
+    const files = fs.readdirSync(migrateDir);
+
+    // 例: 20260610123456_create_m_users.rb のようなファイルを特定
+    const targetFile = files.find((f) => f.includes(`create_${snakeModelName}`) || f.includes(`create_${table.table_name}`));
+    if (!targetFile) {
+      console.warn(`Migration file for ${snakeModelName} not found.`);
+      return;
+    }
+
+    const filePath = path.join(migrateDir, targetFile);
+    let content = fs.readFileSync(filePath, "utf-8");
+
+    if (content.includes("add_index") || content.includes("add_foreign_key")) {
+      console.log("Migration already patched. Skipping.");
+      return;
+    }
+
+    // 物理テーブル名が複数形化されている可能性があれば補正 (Railsが自動で複数形にして作成したテーブル名を元のレガシー物理名に修正)
+    const railsDefaultTableName = snakeModelName.endsWith("s") ? snakeModelName : snakeModelName + "s";
+    if (railsDefaultTableName !== table.table_name) {
+      // create_table :m_users のように書き換える
+      content = content.replace(new RegExp(`create_table :${railsDefaultTableName}`, "g"), `create_table :${table.table_name}`);
+    }
+
+    // インデックスと外部キーの定義を差し込む
+    let indexAndFkCode = "";
+    for (const col of table.columns) {
+      // 元の主キー（_cdや_idなど）へのユニークインデックス追加
+      if (col.name.endsWith("_cd") || col.name.endsWith("_id")) {
+        // もし元々PKだった、あるいはユニークにすべきキーであれば
+        // 簡易的に _cd や _id がついたカラムにインデックスを貼る
+        indexAndFkCode += `    add_index :${table.table_name}, :${col.name}, unique: true\n`;
+      }
+
+      // 外部キー制約の追加
+      if (col.foreign_key_to && col.foreign_key_column) {
+        indexAndFkCode += `    add_foreign_key :${table.table_name}, :${col.foreign_key_to}, column: :${col.name}, primary_key: :${col.foreign_key_column}\n`;
+      }
+    }
+
+    if (indexAndFkCode) {
+      // change メソッドの end の手前にコードを差し込む
+      const changeEndIndex = content.lastIndexOf("  end");
+      if (changeEndIndex !== -1) {
+        const patchedContent = 
+          content.substring(0, changeEndIndex) + 
+          "\n" + indexAndFkCode + 
+          content.substring(changeEndIndex);
+        fs.writeFileSync(filePath, patchedContent, "utf-8");
+        console.log(`Successfully patched migration: ${targetFile}`);
+      }
+    }
+  }
+
+  // rails generate scaffold で生成された素のコントローラー（app/controllers/xxx_controller.rb）を
+  // このプロジェクトの規約に合わせて Api::V1 名前空間へ移動する（既存の他APIコントローラーと同じ構成にする）
+  private namespaceController(table: TableInfo) {
+    const routeName = this.generator.toRouteName(table.table_name);
+    const controllerFileName = `${routeName}_controller.rb`;
+    const srcPath = path.join(this.railsPath, "app", "controllers", controllerFileName);
+    const destDir = path.join(this.railsPath, "app", "controllers", "api", "v1");
+    const destPath = path.join(destDir, controllerFileName);
+
+    if (fs.existsSync(destPath)) {
+      console.log(`Controller already namespaced. Skipping: ${destPath}`);
+      return;
+    }
+
+    if (!fs.existsSync(srcPath)) {
+      console.warn(`Controller file not found: ${srcPath}`);
+      return;
+    }
+
+    const modelName = this.generator.toModelName(table.table_name);
+    const controllerClassName = `${this.generator.toPascalCase(routeName)}Controller`;
+    let content = fs.readFileSync(srcPath, "utf-8");
+
+    const classDefLine = `class ${controllerClassName} < ApplicationController`;
+    if (!content.includes(classDefLine)) {
+      console.warn(`Could not find controller class definition: ${classDefLine}. Skipping namespacing.`);
+      return;
+    }
+
+    // クラス本体を4スペース分インデントし、Api::V1 モジュールでラップする
+    const indented = content
+      .replace(classDefLine, `class ${controllerClassName} < ApplicationController`)
+      .split("\n")
+      .map((line) => (line.length > 0 ? `    ${line}` : line))
+      .join("\n");
+
+    const namespacedContent = `module Api\n  module V1\n${indented}  end\nend\n`;
+
+    if (!fs.existsSync(destDir)) {
+      fs.mkdirSync(destDir, { recursive: true });
+    }
+    fs.writeFileSync(destPath, namespacedContent, "utf-8");
+    fs.unlinkSync(srcPath);
+    console.log(`Namespaced controller for ${modelName} into: ${destPath}`);
+  }
+
+  // config/routes.rb: scaffold が追記したトップレベルの resources 定義を
+  // Api::V1 名前空間内のルーティングへ移動する
+  private patchRoutes(table: TableInfo) {
+    const routesPath = path.join(this.railsPath, "config", "routes.rb");
+    if (!fs.existsSync(routesPath)) {
+      console.warn(`routes.rb not found: ${routesPath}`);
+      return;
+    }
+
+    const routeName = this.generator.toRouteName(table.table_name);
+    let content = fs.readFileSync(routesPath, "utf-8");
+
+    // トップレベルに scaffold が追記した "  resources :xxx" 行を除去
+    const topLevelPattern = new RegExp(`^  resources :${routeName}\\n`, "m");
+    const hadTopLevel = topLevelPattern.test(content);
+    if (hadTopLevel) {
+      content = content.replace(topLevelPattern, "");
+    }
+
+    // トップレベル行を除去した後もなお "resources :xxx" が残っていれば、
+    // 既に namespace :v1 内へ移設済みとみなす（冪等性の確保）
+    if (content.includes(`resources :${routeName}\n`)) {
+      console.log(`routes.rb already has resources :${routeName} under namespace :v1. Skipping.`);
+      if (hadTopLevel) {
+        fs.writeFileSync(routesPath, content, "utf-8");
+        console.log(`Removed duplicate top-level route for ${routeName} in routes.rb.`);
+      }
+      return;
+    }
+
+    const v1NamespaceMatch = content.match(/namespace :v1 do\n/);
+    if (!v1NamespaceMatch) {
+      console.warn("Could not find 'namespace :v1 do' block in routes.rb. Route not moved.");
+      if (hadTopLevel) {
+        fs.writeFileSync(routesPath, content, "utf-8");
+      }
+      return;
+    }
+
+    const insertPos = v1NamespaceMatch.index! + v1NamespaceMatch[0].length;
+    content = content.slice(0, insertPos) + `      resources :${routeName}\n\n` + content.slice(insertPos);
+
+    fs.writeFileSync(routesPath, content, "utf-8");
+    console.log(`Moved route for ${routeName} into namespace :v1 in routes.rb.`);
+  }
+}
