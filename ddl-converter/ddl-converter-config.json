@@ -1,0 +1,17 @@
+{
+  "components": {
+    "Button": {
+      "tagName": "Button",
+      "importPath": "../../../components/atoms/Button",
+      "isDefaultExport": true,
+      "variantPrimary": "primary",
+      "variantSecondary": "secondary",
+      "variantDanger": "danger"
+    },
+    "TextInput": {
+      "tagName": "LabeledInputText",
+      "importPath": "../../../components/molecules/LabeledInputText",
+      "isDefaultExport": true
+    }
+  }
+}

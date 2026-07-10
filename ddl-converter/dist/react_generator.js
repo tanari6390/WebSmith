@@ -40,11 +40,37 @@ const generator_1 = require("./generator");
 class ReactGenerator {
     reactPath;
     generator;
+    config = {};
     constructor(reactPath) {
         this.reactPath = path.resolve(reactPath);
         this.generator = new generator_1.CodeGenerator();
+        this.config = this.loadConfig();
     }
-    // テーブル定義からReactコンポーネント群を自動生成する
+    loadConfig() {
+        // 1. Check in converter directory
+        const localConfigPath = path.resolve("ddl-converter-config.json");
+        if (fs.existsSync(localConfigPath)) {
+            try {
+                console.log(`Loading local converter config from: ${localConfigPath}`);
+                return JSON.parse(fs.readFileSync(localConfigPath, "utf-8"));
+            }
+            catch (err) {
+                console.warn(`Error parsing config file: ${err.message}`);
+            }
+        }
+        // 2. Check in react root directory
+        const reactConfigPath = path.join(this.reactPath, "ddl-converter-config.json");
+        if (fs.existsSync(reactConfigPath)) {
+            try {
+                console.log(`Loading react root converter config from: ${reactConfigPath}`);
+                return JSON.parse(fs.readFileSync(reactConfigPath, "utf-8"));
+            }
+            catch (err) {
+                console.warn(`Error parsing config file: ${err.message}`);
+            }
+        }
+        return {};
+    }
     generate(table) {
         const modelName = this.generator.toModelName(table.table_name);
         // フォルダの作成 (例: src/pages/MUser/ 等)
@@ -52,7 +78,7 @@ class ReactGenerator {
         if (!fs.existsSync(outputDir)) {
             fs.mkdirSync(outputDir, { recursive: true });
         }
-        // 1. 型定義の生成 (types.ts) - any禁止のため全コンポーネントで共有する型
+        // 1. 型定義の生成 (types.ts)
         const typesContent = this.buildTypesCode(table);
         fs.writeFileSync(path.join(outputDir, "types.ts"), typesContent, "utf-8");
         // 2. Hookの生成 (hooks/use[ModelName]Api.ts)
@@ -94,7 +120,7 @@ class ReactGenerator {
                 return "string";
         }
     }
-    // テーブル定義からエンティティ型・フォームデータ型を生成する (types.ts)
+    // 型定義コードの生成 (types.ts)
     buildTypesCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
         const editableColumns = table.columns.filter((col) => col.name !== "id" && col.name !== "created_at" && col.name !== "updated_at");
@@ -119,6 +145,7 @@ ${fieldLines}
 export type ${modelName}FormData = Omit<${modelName}, 'id' | 'created_at' | 'updated_at'>;
 `;
     }
+    // API Hookコードの生成
     buildHookCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
         const apiPath = `/v1/${this.generator.toRouteName(table.table_name)}`;
@@ -225,6 +252,7 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
 }
 `;
     }
+    // フォームコードの生成
     buildFormCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
         const editableColumns = table.columns.filter((col) => col.name !== "id" && col.name !== "created_at" && col.name !== "updated_at");
@@ -238,59 +266,98 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
             return `  ${col.name}: ''`;
         })
             .join(",\n");
+        const usedImports = new Map();
+        const addImport = (tagName, importPath, isDefault) => {
+            if (!usedImports.has(importPath)) {
+                usedImports.set(importPath, { namedTags: new Set() });
+            }
+            const imp = usedImports.get(importPath);
+            if (isDefault) {
+                imp.defaultTag = tagName;
+            }
+            else {
+                imp.namedTags.add(tagName);
+            }
+        };
         const inputComponents = editableColumns
             .map(col => {
             const label = col.logical_name || col.name;
             const required = !col.null ? "required" : "";
             const isNumber = this.toTsType(col.rails_type) === "number";
+            let gridStyle = "";
+            if (col.rails_type === "text") {
+                gridStyle = " style={{ gridColumn: 'span 2' }}";
+            }
+            let renderedInput = "";
             if (col.rails_type === "boolean") {
-                return `      <div className="form-group checkbox">
-        <label>
-          <input 
-            type="checkbox" 
-            checked={formData.${col.name}} 
-            onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.checked })} 
-          />
-          ${label}
-        </label>
-      </div>`;
+                const cfg = this.config.components?.BooleanInput;
+                if (cfg) {
+                    addImport(cfg.tagName, cfg.importPath, cfg.isDefaultExport);
+                    renderedInput = `<${cfg.tagName} label="${label}" checked={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.checked })} />`;
+                }
+                else {
+                    renderedInput = `<label><input type="checkbox" checked={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.checked })} /> ${label}</label>`;
+                }
             }
             else if (col.rails_type === "text") {
-                return `      <div className="form-group">
-        <label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label>
-        <textarea 
-          value={formData.${col.name}} 
-          onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} 
-          ${required}
-        />
-      </div>`;
+                const cfg = this.config.components?.TextAreaInput || this.config.components?.TextInput;
+                if (cfg) {
+                    addImport(cfg.tagName, cfg.importPath, cfg.isDefaultExport);
+                    renderedInput = `<${cfg.tagName} label="${label}" value={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} isRequired={${!col.null}} />`;
+                }
+                else {
+                    renderedInput = `<label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label><textarea value={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} ${required} />`;
+                }
             }
             else if (isNumber) {
-                return `      <div className="form-group">
-        <label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label>
-        <input 
-          type="number" 
-          value={formData.${col.name}} 
-          onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value === '' ? ${col.null ? "undefined" : "0"} : Number(e.target.value) })} 
-          ${required}
-        />
-      </div>`;
+                const cfg = this.config.components?.NumberInput;
+                if (cfg) {
+                    addImport(cfg.tagName, cfg.importPath, cfg.isDefaultExport);
+                    renderedInput = `<${cfg.tagName} label="${label}" value={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value === '' ? ${col.null ? "undefined" : "0"} : Number(e.target.value) })} isRequired={${!col.null}} />`;
+                }
+                else {
+                    renderedInput = `<label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label><input type="number" value={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value === '' ? ${col.null ? "undefined" : "0"} : Number(e.target.value) })} ${required} />`;
+                }
             }
             else {
-                return `      <div className="form-group">
-        <label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label>
-        <input 
-          type="text" 
-          value={formData.${col.name}} 
-          onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} 
-          ${required}
-        />
-      </div>`;
+                const cfg = this.config.components?.TextInput;
+                if (cfg) {
+                    addImport(cfg.tagName, cfg.importPath, cfg.isDefaultExport);
+                    renderedInput = `<${cfg.tagName} label="${label}" value={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} isRequired={${!col.null}} />`;
+                }
+                else {
+                    renderedInput = `<label>${label} ${!col.null ? '<span className="required">*</span>' : ''}</label><input type="text" value={formData.${col.name}} onChange={(e) => setFormData({ ...formData, ${col.name}: e.target.value })} ${required} />`;
+                }
             }
+            return `      <div className="form-group"${gridStyle}>
+        ${renderedInput}
+      </div>`;
         })
             .join("\n\n");
+        const btnCfg = this.config.components?.Button;
+        let submitButton = `<button type="submit" className="btn btn-primary">保存</button>`;
+        let cancelButton = `<button type="button" onClick={onCancel} className="btn btn-secondary">キャンセル</button>`;
+        if (btnCfg) {
+            addImport(btnCfg.tagName, btnCfg.importPath, btnCfg.isDefaultExport);
+            const primaryVar = btnCfg.variantPrimary ? ` variant="${btnCfg.variantPrimary}"` : '';
+            const secondaryVar = btnCfg.variantSecondary ? ` variant="${btnCfg.variantSecondary}"` : '';
+            submitButton = `<${btnCfg.tagName} type="submit"${primaryVar}>保存</${btnCfg.tagName}>`;
+            cancelButton = `<${btnCfg.tagName} type="button"${secondaryVar} onClick={onCancel}>キャンセル</${btnCfg.tagName}>`;
+        }
+        const importsList = [];
+        for (const [importPath, imp] of usedImports.entries()) {
+            const parts = [];
+            if (imp.defaultTag) {
+                parts.push(imp.defaultTag);
+            }
+            if (imp.namedTags.size > 0) {
+                parts.push(`{ ${Array.from(imp.namedTags).join(", ")} }`);
+            }
+            importsList.push(`import ${parts.join(", ")} from '${importPath}';`);
+        }
         return `import React, { useState, useEffect } from 'react';
 import type { ${modelName}, ${modelName}FormData } from '../types';
+${importsList.join("\n")}
 
 interface ${modelName}FormProps {
   initialData?: ${modelName};
@@ -304,9 +371,6 @@ ${stateFields}
 
 /**
  * ${table.logical_name || modelName} の新規作成・編集フォーム
- * @param initialData 編集対象データ（新規作成時は undefined）
- * @param onSubmit 保存時に呼ばれるコールバック
- * @param onCancel キャンセル時に呼ばれるコールバック
  */
 export function ${modelName}Form({ initialData, onSubmit, onCancel }: ${modelName}FormProps) {
   const [formData, setFormData] = useState<${modelName}FormData>(initialFormState);
@@ -326,17 +390,20 @@ export function ${modelName}Form({ initialData, onSubmit, onCancel }: ${modelNam
     <form onSubmit={handleSubmit} className="standard-form">
       <h3>{initialData ? '編集' : '新規登録'}</h3>
       
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '16px', marginBottom: '16px' }}>
 ${inputComponents}
+      </div>
 
       <div className="form-actions">
-        <button type="submit" className="btn btn-primary">保存</button>
-        <button type="button" onClick={onCancel} className="btn btn-secondary">キャンセル</button>
+        ${submitButton}
+        ${cancelButton}
       </div>
     </form>
   );
 }
 `;
     }
+    // テーブル一覧コードの生成
     buildTableCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
         // テーブルヘッダーとデータのレンダリング
@@ -351,7 +418,42 @@ ${inputComponents}
             return `            <td>{item.${col.name}}</td>`;
         })
             .join("\n");
+        const usedImports = new Map();
+        const addImport = (tagName, importPath, isDefault) => {
+            if (!usedImports.has(importPath)) {
+                usedImports.set(importPath, { namedTags: new Set() });
+            }
+            const imp = usedImports.get(importPath);
+            if (isDefault) {
+                imp.defaultTag = tagName;
+            }
+            else {
+                imp.namedTags.add(tagName);
+            }
+        };
+        const btnCfg = this.config.components?.Button;
+        let editButton = `<button onClick={() => onEdit(item)} className="btn-sm btn-edit">編集</button>`;
+        let deleteButton = `<button onClick={() => item.id !== undefined && onDelete(item.id)} className="btn-sm btn-delete">削除</button>`;
+        if (btnCfg) {
+            addImport(btnCfg.tagName, btnCfg.importPath, btnCfg.isDefaultExport);
+            const primaryVar = btnCfg.variantPrimary ? ` variant="${btnCfg.variantPrimary}"` : '';
+            const dangerVar = btnCfg.variantDanger ? ` variant="${btnCfg.variantDanger}"` : '';
+            editButton = `<${btnCfg.tagName} onClick={() => onEdit(item)}${primaryVar}>編集</${btnCfg.tagName}>`;
+            deleteButton = `<${btnCfg.tagName} onClick={() => item.id !== undefined && onDelete(item.id)}${dangerVar}>削除</${btnCfg.tagName}>`;
+        }
+        const importsList = [];
+        for (const [importPath, imp] of usedImports.entries()) {
+            const parts = [];
+            if (imp.defaultTag) {
+                parts.push(imp.defaultTag);
+            }
+            if (imp.namedTags.size > 0) {
+                parts.push(`{ ${Array.from(imp.namedTags).join(", ")} }`);
+            }
+            importsList.push(`import ${parts.join(", ")} from '${importPath}';`);
+        }
         return `import type { ${modelName} } from '../types';
+${importsList.join("\n")}
 
 interface ${modelName}TableProps {
   data: ${modelName}[];
@@ -361,9 +463,6 @@ interface ${modelName}TableProps {
 
 /**
  * ${table.logical_name || modelName} の一覧テーブル
- * @param data 表示するデータリスト
- * @param onEdit 編集ボタン押下時のハンドラー
- * @param onDelete 削除ボタン押下時のハンドラー
  */
 export function ${modelName}Table({ data, onEdit, onDelete }: ${modelName}TableProps) {
   return (
@@ -379,8 +478,10 @@ ${headers}
           <tr key={item.id ?? idx}>
 ${dataCells}
             <td>
-              <button onClick={() => onEdit(item)} className="btn-sm btn-edit">編集</button>
-              <button onClick={() => item.id !== undefined && onDelete(item.id)} className="btn-sm btn-delete">削除</button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                ${editButton}
+                ${deleteButton}
+              </div>
             </td>
           </tr>
         ))}
@@ -395,6 +496,7 @@ ${dataCells}
 }
 `;
     }
+    // メイン一覧画面コードの生成
     buildIndexCode(table) {
         const modelName = this.generator.toModelName(table.table_name);
         return `import { useState } from 'react';
@@ -409,17 +511,27 @@ import type { ${modelName}, ${modelName}FormData } from './types';
  */
 export default function ${modelName}Page() {
   const { dataList, isLoading, error, createData, updateData, deleteData } = use${modelName}Api();
-  const [editingItem, setEditingItem] = useState<${modelName} | null>(null);
+  const [editingItem, setEditingItem] = useState<${modelName} | undefined>(undefined);
   const [isFormOpen, setIsFormOpen] = useState(false);
-
-  const handleCreateNew = () => {
-    setEditingItem(null);
-    setIsFormOpen(true);
-  };
 
   const handleEdit = (item: ${modelName}) => {
     setEditingItem(item);
     setIsFormOpen(true);
+  };
+
+  const handleCreate = () => {
+    setEditingItem(undefined);
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (confirm('本当に削除しますか？')) {
+      try {
+        await deleteData(id);
+      } catch (err) {
+        // エラーはフック内で保持されます
+      }
+    }
   };
 
   const handleFormSubmit = async (formData: ${modelName}FormData) => {
@@ -431,41 +543,39 @@ export default function ${modelName}Page() {
       }
       setIsFormOpen(false);
     } catch (err) {
-      // エラーは hook 側で保持され表示されます
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    if (window.confirm('本当に削除しますか？')) {
-      await deleteData(id);
+      // エラーはフック内で保持されます
     }
   };
 
   return (
-    <div className="page-container">
-      <h2>${table.logical_name || modelName} 管理</h2>
-      
-      {error && <div className="alert alert-danger">{error}</div>}
-      
-      {isLoading && <div className="loading-spinner">読み込み中...</div>}
+    <div style={{ padding: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h2>${table.logical_name || modelName} 管理</h2>
+        <button onClick={handleCreate} className="btn btn-primary">新規追加</button>
+      </div>
 
-      {!isFormOpen ? (
-        <>
-          <div className="table-actions">
-            <button onClick={handleCreateNew} className="btn btn-primary">新規作成</button>
-          </div>
-          <${modelName}Table 
-            data={dataList} 
-            onEdit={handleEdit} 
-            onDelete={handleDelete} 
+      {error && <div className="alert alert-danger" style={{ marginBottom: '24px' }}>{error}</div>}
+
+      {isFormOpen ? (
+        <div style={{ background: '#fff', padding: '24px', borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', marginBottom: '24px' }}>
+          <${modelName}Form
+            initialData={editingItem}
+            onSubmit={handleFormSubmit}
+            onCancel={() => setIsFormOpen(false)}
           />
-        </>
+        </div>
+      ) : null}
+
+      {isLoading ? (
+        <div>読み込み中...</div>
       ) : (
-        <${modelName}Form 
-          initialData={editingItem ?? undefined} 
-          onSubmit={handleFormSubmit} 
-          onCancel={() => setIsFormOpen(false)} 
-        />
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflowX: 'auto' }}>
+          <${modelName}Table
+            data={dataList}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        </div>
       )}
     </div>
   );

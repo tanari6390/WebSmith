@@ -88,6 +88,7 @@ class RailsPostProcessor {
         let patch = `\n  self.table_name = "${table.table_name}"\n`;
         // バリデーションの追加
         const validations = [];
+        const originalPkCols = table.columns.filter(col => col.original_primary_key).map(col => col.name);
         for (const col of table.columns) {
             if (col.name === "id")
                 continue;
@@ -104,9 +105,15 @@ class RailsPostProcessor {
             if (col.rails_type === "decimal") {
                 rules.push(col.null ? "numericality: { allow_nil: true }" : "numericality: true");
             }
-            // 元の主キーに対する一意性制約の反映
+            // 元の主キーに対する一意性制約の反映（複合・単一対応）
             if (col.original_primary_key) {
-                rules.push("uniqueness: true");
+                if (originalPkCols.length === 1) {
+                    rules.push("uniqueness: true");
+                }
+                else if (originalPkCols.length > 1 && originalPkCols[0] === col.name) {
+                    const scopeCols = originalPkCols.slice(1).map(c => `:${c}`).join(", ");
+                    rules.push(`uniqueness: { scope: [${scopeCols}] }`);
+                }
             }
             if (rules.length > 0) {
                 validations.push(`  validates :${col.name}, ${rules.join(", ")}`);
@@ -163,12 +170,17 @@ class RailsPostProcessor {
         }
         // インデックスと外部キーの定義を差し込む
         let indexAndFkCode = "";
+        // 元の主キーへのユニークインデックス追加（複合・単一対応）
+        const originalPkCols = table.columns.filter(col => col.original_primary_key).map(col => col.name);
+        if (originalPkCols.length === 1) {
+            indexAndFkCode += `    add_index :${table.table_name}, :${originalPkCols[0]}, unique: true\n`;
+        }
+        else if (originalPkCols.length > 1) {
+            const colList = originalPkCols.map(c => `:${c}`).join(", ");
+            indexAndFkCode += `    add_index :${table.table_name}, [${colList}], unique: true\n`;
+        }
         for (const col of table.columns) {
-            // 元の主キーへのユニークインデックス追加
-            if (col.original_primary_key) {
-                indexAndFkCode += `    add_index :${table.table_name}, :${col.name}, unique: true\n`;
-            }
-            else if (col.foreign_key_to) {
+            if (col.foreign_key_to) {
                 // 外部キーへのインデックス追加 (非ユニーク)
                 indexAndFkCode += `    add_index :${table.table_name}, :${col.name}\n`;
             }
