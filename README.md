@@ -43,6 +43,9 @@ node dist/index.js -i <DDLファイルパス> -o <出力設計JSONパス>
 
 # 実行コマンド (実生成: Rails/Reactプロジェクトを指定してコードを自動配置・補正)
 node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> --react-path <Reactルート> --execute
+
+# 照会専用として生成する場合 (更新系を生成しない。run_migration.sh 経由では _config.sh の GENERATION_KIND で指定)
+node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> --react-path <Reactルート> --kind readonly --execute
 ```
 
 - **Rails側で自動で行われる処理**:
@@ -51,6 +54,7 @@ node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> 
   - マイグレーションファイルへの元の主キーに対するユニークインデックスおよび外部キー（`add_foreign_key`）の自動追記
   - i18nロケールファイルの自動生成: DDLの論理名（コメント）から `config/locales/models/<モデル>.ja.yml`（モデル名・項目名）を生成し、`<モデル>.en.yml` の枠（物理名のプレースホルダ）も用意する。既存のロケールファイルには触れず、生成済みファイルは上書きしない
   - テストの自動生成 (RSpec + FactoryBot): `spec/factories/<テーブル>.rb` と `spec/models/<モデル>_spec.rb` を生成する。spec の内容は後処理で挿入されるバリデーション（presence / length / 元主キーの uniqueness）に対応するものに絞り、生成済みファイルは上書きしない。前提として対象プロジェクトが RSpec / FactoryBot を利用していること
+  - 用途種別 `--kind readonly`（照会専用）: scaffold 生成後の後処理で、コントローラーから更新系アクション（create / update / destroy）とパラメータメソッドを取り除き、ルーティングを `only: [:index, :show]` に限定する。React 側は Form コンポーネントと登録・更新・削除のフックを生成しない。加えて、更新系エンドポイントがルーティングされていないことを担保する request spec（`spec/requests/api/v1/<テーブル>_spec.rb`）を生成する
 - **React側で自動で作成されるフォルダ・ファイル**:
   - `src/pages/[ModelName]/` 以下に `index.tsx` (メイン)、`components/` (Form, Table)、`hooks/use[ModelName]Api.ts` (Axiosデータ通信フック) を一式自動生成
 
