@@ -1,0 +1,1 @@
+{"description":"db_designer のスキーマから WebSmith ddl-converter を WSL 経由で実行し、Rails / React コードを生成する拡張","entry":"index.html","id":"websmith","name":"WebSmith コード生成","version":"0.1.0"}
