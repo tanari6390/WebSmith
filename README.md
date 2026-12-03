@@ -49,6 +49,7 @@ node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> 
   - `bundle exec rails generate scaffold` の自動実行
   - モデルファイルへの `self.table_name = "..."` の自動追記、バリデーション定義（NOT NULL ➔ `presence`、桁数 ➔ `length` 等）の自動挿入、外部キーリレーション（`belongs_to`）の自動追記
   - マイグレーションファイルへの元の主キーに対するユニークインデックスおよび外部キー（`add_foreign_key`）の自動追記
+  - i18nロケールファイルの自動生成: DDLの論理名（コメント）から `config/locales/models/<モデル>.ja.yml`（モデル名・項目名）を生成し、`<モデル>.en.yml` の枠（物理名のプレースホルダ）も用意する。既存のロケールファイルには触れず、生成済みファイルは上書きしない
 - **React側で自動で作成されるフォルダ・ファイル**:
   - `src/pages/[ModelName]/` 以下に `index.tsx` (メイン)、`components/` (Form, Table)、`hooks/use[ModelName]Api.ts` (Axiosデータ通信フック) を一式自動生成
 
