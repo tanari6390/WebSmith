@@ -37,6 +37,7 @@ exports.RailsPostProcessor = void 0;
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const generator_1 = require("./generator");
+const rails_i18n_generator_1 = require("./rails_i18n_generator");
 class RailsPostProcessor {
     railsPath;
     generator;
@@ -63,6 +64,9 @@ class RailsPostProcessor {
         this.namespaceController(table);
         // 4. routes.rb を Api::V1 名前空間内のルーティングへ修正
         this.patchRoutes(table);
+        // 5. i18n ロケールファイルの生成（DDL の論理名から）
+        const i18nGenerator = new rails_i18n_generator_1.RailsI18nGenerator(this.railsPath);
+        i18nGenerator.processTable(table);
     }
     toSnakeCase(str) {
         return str

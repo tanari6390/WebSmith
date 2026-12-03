@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { TableInfo, ColumnInfo } from "./types";
 import { CodeGenerator } from "./generator";
+import { RailsI18nGenerator } from "./rails_i18n_generator";
 
 export class RailsPostProcessor {
   private railsPath: string;
@@ -34,6 +35,10 @@ export class RailsPostProcessor {
 
     // 4. routes.rb を Api::V1 名前空間内のルーティングへ修正
     this.patchRoutes(table);
+
+    // 5. i18n ロケールファイルの生成（DDL の論理名から）
+    const i18nGenerator = new RailsI18nGenerator(this.railsPath);
+    i18nGenerator.processTable(table);
   }
 
   private toSnakeCase(str: string): string {
