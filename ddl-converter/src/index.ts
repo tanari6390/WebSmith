@@ -8,6 +8,7 @@ import { RailsPostProcessor } from "./rails_post_processor";
 import { ReactGenerator } from "./react_generator";
 import { RouteRegistrar } from "./route_registrar";
 import { GenerationKind } from "./types";
+import { loadDefinitionFile, applyDefinitions } from "./definition_loader";
 
 function printUsage() {
   console.log("Usage: npm run dev -- -i <input_ddl_path> -o <output_json_path> [options]");
@@ -18,6 +19,7 @@ function printUsage() {
   console.log("  --react-path       Path to the React project root");
   console.log("  --mode             Generation mode: 'scaffold' or 'migration' (default: 'scaffold')");
   console.log("  --kind             Generation kind: 'crud' or 'readonly' (default: 'crud')");
+  console.log("  --definition       Path to a definition YAML file (per-table kind, label overrides, enums)");
   console.log("  --execute          Actually run commands and apply patches (default: print commands only)");
 }
 
@@ -27,7 +29,7 @@ function main() {
       i: "input",
       o: "output"
     },
-    string: ["input", "output", "rails-path", "react-path", "mode", "kind"],
+    string: ["input", "output", "rails-path", "react-path", "mode", "kind", "definition"],
     boolean: ["execute"]
   });
 
@@ -63,6 +65,16 @@ function main() {
   console.log("Converting schema constraints and types to Rails/PostgreSQL standard...");
   const converter = new SchemaConverter();
   const convertedTables = converter.convert(rawTables);
+
+  // 2.5 定義ファイルの反映（テーブル単位の kind・ラベル上書き・enum）
+  let effectiveKinds = new Map<string, GenerationKind>(
+    convertedTables.map((t) => [t.table_name, kind])
+  );
+  if (argv.definition) {
+    console.log(`Loading definition file: ${argv.definition}...`);
+    const definition = loadDefinitionFile(path.resolve(argv.definition));
+    effectiveKinds = applyDefinitions(convertedTables, definition, kind);
+  }
 
   // 3. 中間 JSON の保存
   console.log(`Saving middle schema JSON to: ${outputPath}...`);
@@ -113,7 +125,7 @@ function main() {
           console.log(`Applying Rails post-processing patches (if scaffold files exist in ${railsRoot})...`);
           try {
             const postProcessor = new RailsPostProcessor(railsRoot);
-            postProcessor.processTable(table, kind);
+            postProcessor.processTable(table, effectiveKinds.get(table.table_name) ?? kind);
           } catch (err: any) {
             console.error(`Error applying Rails post-processing patches: ${err.message}`);
           }
@@ -125,7 +137,7 @@ function main() {
         console.log(`Generating React files in: ${reactRoot}...`);
         try {
           const reactGenerator = new ReactGenerator(reactRoot);
-          reactGenerator.generate(table, kind);
+          reactGenerator.generate(table, effectiveKinds.get(table.table_name) ?? kind);
 
           // 生成した画面を registry.ts / App.tsx へ自動登録し、実際に URL からアクセス可能にする
           console.log(`Registering route for ${table.table_name} in registry.ts / App.tsx...`);
