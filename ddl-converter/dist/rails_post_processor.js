@@ -38,6 +38,7 @@ const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const generator_1 = require("./generator");
 const rails_i18n_generator_1 = require("./rails_i18n_generator");
+const rails_test_generator_1 = require("./rails_test_generator");
 class RailsPostProcessor {
     railsPath;
     generator;
@@ -67,6 +68,9 @@ class RailsPostProcessor {
         // 5. i18n ロケールファイルの生成（DDL の論理名から）
         const i18nGenerator = new rails_i18n_generator_1.RailsI18nGenerator(this.railsPath);
         i18nGenerator.processTable(table);
+        // 6. テストの生成（factory と、バリデーションに対応する model spec）
+        const testGenerator = new rails_test_generator_1.RailsTestGenerator(this.railsPath);
+        testGenerator.processTable(table);
     }
     toSnakeCase(str) {
         return str
