@@ -57,6 +57,7 @@ node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> 
   - 用途種別 `--kind readonly`（照会専用）: scaffold 生成後の後処理で、コントローラーから更新系アクション（create / update / destroy）とパラメータメソッドを取り除き、ルーティングを `only: [:index, :show]` に限定する。React 側は Form コンポーネントと登録・更新・削除のフックを生成しない。加えて、更新系エンドポイントがルーティングされていないことを担保する request spec（`spec/requests/api/v1/<テーブル>_spec.rb`）を生成する
 - **React側で自動で作成されるフォルダ・ファイル**:
   - `src/pages/[ModelName]/` 以下に `index.tsx` (メイン)、`components/` (Form, Table)、`hooks/use[ModelName]Api.ts` (Axiosデータ通信フック) を一式自動生成
+  - i18nロケール資源ファイル (react-i18next): 生成コンポーネントが参照するキー（`forms.fields.<列名>`、`pages.resources.<モデル>`、`common.*` 等）を `src/locales/<ja|en>/<forms|pages|common>.json` へ生成する。ja は DDL の論理名、en は物理名・英語の既定文言。既存ファイルには不足キーの追加のみを行い、既存の値は上書きしない。なお i18next 本体の初期化（resources の読み込み設定）は対象プロジェクト側で行うこと
 
 ---
 

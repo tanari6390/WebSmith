@@ -37,6 +37,7 @@ exports.ReactGenerator = void 0;
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
 const generator_1 = require("./generator");
+const react_i18n_generator_1 = require("./react_i18n_generator");
 class ReactGenerator {
     reactPath;
     generator;
@@ -104,6 +105,9 @@ class ReactGenerator {
         // 5. メイン画面の生成 (index.tsx)
         const indexContent = kind === "readonly" ? this.buildReadonlyIndexCode(table) : this.buildIndexCode(table);
         fs.writeFileSync(path.join(outputDir, "index.tsx"), indexContent, "utf-8");
+        // 6. i18n ロケール資源ファイルの生成・追記（src/locales/<lng>/<ns>.json）
+        const i18nGenerator = new react_i18n_generator_1.ReactI18nGenerator(this.reactPath);
+        i18nGenerator.processTable(table, kind);
         console.log(`Successfully generated React files for ${modelName} in: ${outputDir}`);
     }
     // Rails型からTypeScript型へのマッピング
