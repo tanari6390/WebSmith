@@ -33,10 +33,13 @@ export function loadDefinitionFile(definitionPath: string): DefinitionFile {
   for (const [tableName, def] of Object.entries(parsed.tables as Record<string, any>)) {
     const tableDef: TableDefinition = {};
     if (def?.kind !== undefined) {
-      if (def.kind !== "crud" && def.kind !== "readonly") {
-        throw new Error(`Invalid kind for table '${tableName}': ${def.kind} (must be 'crud' or 'readonly')`);
+      if (def.kind !== "crud" && def.kind !== "readonly" && def.kind !== "report") {
+        throw new Error(`Invalid kind for table '${tableName}': ${def.kind} (must be 'crud', 'readonly' or 'report')`);
       }
       tableDef.kind = def.kind as GenerationKind;
+    }
+    if (def?.report?.title !== undefined) {
+      tableDef.report = { title: String(def.report.title) };
     }
     if (def?.label !== undefined) {
       tableDef.label = String(def.label);
@@ -94,6 +97,9 @@ export function applyDefinitions(
 
     if (def.label) {
       table.logical_name = def.label;
+    }
+    if (def.report?.title) {
+      table.report_title = def.report.title;
     }
     if (def.columns) {
       const knownColumns = new Set(table.columns.map((c) => c.name));

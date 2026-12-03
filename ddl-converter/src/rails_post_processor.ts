@@ -4,6 +4,7 @@ import { TableInfo, ColumnInfo, GenerationKind } from "./types";
 import { CodeGenerator } from "./generator";
 import { RailsI18nGenerator } from "./rails_i18n_generator";
 import { RailsTestGenerator } from "./rails_test_generator";
+import { RailsReportGenerator } from "./rails_report_generator";
 
 export class RailsPostProcessor {
   private railsPath: string;
@@ -30,6 +31,19 @@ export class RailsPostProcessor {
 
     // 2. マイグレーションファイルの補正
     this.patchMigration(table);
+
+    // 帳票の場合はここで分岐する（CRUD コントローラーの名前空間化・ルート移設は行わない）
+    if (kind === "report") {
+      const reportGenerator = new RailsReportGenerator(this.railsPath);
+      reportGenerator.processTable(table);
+
+      const reportI18n = new RailsI18nGenerator(this.railsPath);
+      reportI18n.processTable(table);
+
+      const reportTests = new RailsTestGenerator(this.railsPath);
+      reportTests.processTable(table, kind);
+      return;
+    }
 
     // 2.5 照会専用の場合は、名前空間化の前にコントローラーから更新系アクションを取り除く
     if (kind === "readonly") {

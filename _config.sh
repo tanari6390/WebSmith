@@ -25,7 +25,8 @@ OUTPUT_DIR="${MIGRATION_PLATFORM_DIR}/ddl-converter/output"
 # Rails scaffold か migration か (通常は scaffold のままでOK)
 GENERATION_MODE="scaffold"
 
-# 生成の用途種別: crud (通常) / readonly (照会専用。更新系を生成しない)
+# 生成の用途種別: crud (通常) / readonly (照会専用。更新系を生成しない) / report (帳票専用)
+# テーブル単位で変える場合は定義ファイル (--definition) の kind が優先される
 GENERATION_KIND="crud"
 
 # リセット時に DB のテーブル・マイグレーション履歴をクリアする対象環境

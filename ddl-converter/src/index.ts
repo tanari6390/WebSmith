@@ -18,7 +18,7 @@ function printUsage() {
   console.log("  --rails-path       Path to the Rails project root");
   console.log("  --react-path       Path to the React project root");
   console.log("  --mode             Generation mode: 'scaffold' or 'migration' (default: 'scaffold')");
-  console.log("  --kind             Generation kind: 'crud' or 'readonly' (default: 'crud')");
+  console.log("  --kind             Generation kind: 'crud', 'readonly' or 'report' (default: 'crud')");
   console.log("  --definition       Path to a definition YAML file (per-table kind, label overrides, enums)");
   console.log("  --execute          Actually run commands and apply patches (default: print commands only)");
 }
@@ -42,8 +42,8 @@ function main() {
   const outputPath = path.resolve(argv.output);
   const mode = argv.mode || "scaffold";
   const kind = (argv.kind || "crud") as GenerationKind;
-  if (kind !== "crud" && kind !== "readonly") {
-    console.error(`Error: --kind must be 'crud' or 'readonly' (got: ${argv.kind})`);
+  if (kind !== "crud" && kind !== "readonly" && kind !== "report") {
+    console.error(`Error: --kind must be 'crud', 'readonly' or 'report' (got: ${argv.kind})`);
     process.exit(1);
   }
 
@@ -100,7 +100,11 @@ function main() {
     
     // コマンド生成
     let command = "";
-    if (mode === "scaffold") {
+    if (mode === "scaffold" && effectiveKinds.get(table.table_name) === "report") {
+      // 帳票はコントローラー一式が不要なため、モデルのみの生成にする
+      // （帳票コントローラーとサービスは後処理で専用のものを生成する）
+      command = generator.generateModelOnly(table);
+    } else if (mode === "scaffold") {
       command = generator.generateRailsScaffold(table);
     } else {
       // migration の場合

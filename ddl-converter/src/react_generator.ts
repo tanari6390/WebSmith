@@ -64,6 +64,18 @@ export class ReactGenerator {
     const typesContent = this.buildTypesCode(table);
     fs.writeFileSync(path.join(outputDir, "types.ts"), typesContent, "utf-8");
 
+    // 帳票はダウンロード画面のみ（Hook / Form / Table は生成しない）
+    if (kind === "report") {
+      const reportIndex = this.buildReportIndexCode(table);
+      fs.writeFileSync(path.join(outputDir, "index.tsx"), reportIndex, "utf-8");
+
+      const reportI18n = new ReactI18nGenerator(this.reactPath);
+      reportI18n.processTable(table, kind);
+
+      console.log(`Successfully generated React files for ${modelName} in: ${outputDir}`);
+      return;
+    }
+
     // 2. Hookの生成 (hooks/use[ModelName]Api.ts)
     const hookContent = kind === "readonly" ? this.buildReadonlyHookCode(table) : this.buildHookCode(table);
     const hookDir = path.join(outputDir, "hooks");
@@ -662,6 +674,60 @@ export default function ${modelName}Page() {
           />
         </div>
       )}
+    </div>
+  );
+}
+`;
+  }
+
+  // 帳票ダウンロード画面コードの生成（CSV を取得して保存するだけの画面）
+  private buildReportIndexCode(table: TableInfo): string {
+    const modelName = this.generator.toModelName(table.table_name);
+    const routeName = this.generator.toRouteName(table.table_name);
+    const singularParam = this.generator.toSnakeCase(modelName);
+    const title = table.report_title || table.logical_name || modelName;
+
+    return `import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import apiClient from '../../api/apiClient';
+
+/**
+ * ${title} のダウンロードページ（帳票）
+ */
+export default function ${modelName}Page() {
+  const { t } = useTranslation(['pages', 'common']);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleDownload = async () => {
+    setIsDownloading(true);
+    setError(null);
+    try {
+      const response = await apiClient.get('/v1/${routeName}_report', { responseType: 'blob' });
+      const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', '${routeName}.csv');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      setError('ダウンロードに失敗しました');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  return (
+    <div style={{ padding: '24px' }}>
+      <h2>{t('resources.${singularParam}', { defaultValue: '${table.logical_name || modelName}' })}</h2>
+
+      {error && <div className="alert alert-danger" style={{ marginBottom: '24px' }}>{error}</div>}
+
+      <button onClick={handleDownload} disabled={isDownloading} className="btn btn-primary">
+        {t('actions.download', { ns: 'common', defaultValue: 'ダウンロード' })}
+      </button>
     </div>
   );
 }
