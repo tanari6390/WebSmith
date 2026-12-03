@@ -36,8 +36,10 @@ export class ReactI18nGenerator {
       enFields[col.name] = col.name;
     }
 
-    this.mergeLocaleFile("ja", "forms", { fields: jaFields });
-    this.mergeLocaleFile("en", "forms", { fields: enFields });
+    if (kind !== "report") {
+      this.mergeLocaleFile("ja", "forms", { fields: jaFields });
+      this.mergeLocaleFile("en", "forms", { fields: enFields });
+    }
 
     this.mergeLocaleFile("ja", "pages", {
       resources: { [modelKey]: table.logical_name || modelName },
@@ -47,6 +49,12 @@ export class ReactI18nGenerator {
       resources: { [modelKey]: modelName },
       titles: { management: "{{item}} Management" },
     });
+
+    if (kind === "report") {
+      this.mergeLocaleFile("ja", "common", { actions: { download: "ダウンロード" } });
+      this.mergeLocaleFile("en", "common", { actions: { download: "Download" } });
+      return;
+    }
 
     const jaCommon: Record<string, Record<string, string>> = {
       labels: { noData: "データがありません" },

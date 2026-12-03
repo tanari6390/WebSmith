@@ -34,6 +34,7 @@ export interface TableDefinition {
   kind?: GenerationKind; // テーブル単位の用途種別（--kind より優先）
   label?: string; // テーブル論理名の上書き
   columns?: Record<string, ColumnDefinition>;
+  report?: { title?: string }; // 帳票タイトル（kind: report のとき）
 }
 
 // 定義ファイル全体
@@ -45,9 +46,12 @@ export interface TableInfo {
   table_name: string;
   logical_name?: string;
   columns: ColumnInfo[];
+  // 定義ファイルで指定された帳票タイトル（kind: report のとき使用）
+  report_title?: string;
 }
 
 // 生成の用途種別。
 // crud: 登録・更新・削除を含む通常生成（従来どおり）
 // readonly: 照会専用。更新系のアクション・ルート・画面部品を生成しない
-export type GenerationKind = "crud" | "readonly";
+// report: 帳票専用。画面 CRUD は作らず、出力用エンドポイントとサービスを生成する
+export type GenerationKind = "crud" | "readonly" | "report";
