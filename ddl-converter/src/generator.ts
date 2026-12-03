@@ -55,9 +55,8 @@ export class CodeGenerator {
   }
 
 
-  // RailsのScaffoldコマンドを組み立てる
-  public generateRailsScaffold(table: TableInfo): string {
-    const modelName = this.toModelName(table.table_name);
+  // scaffold / model 生成で共通のフィールド引数を組み立てる
+  private buildFieldArgs(table: TableInfo): string[] {
     const args: string[] = [];
 
     for (const col of table.columns) {
@@ -65,7 +64,7 @@ export class CodeGenerator {
       if (col.name === "id") continue;
 
       let typeStr = col.rails_type;
-      
+
       // decimal の精度指定がある場合の処理
       // Rails の scaffold ジェネレータは decimal{precision,scale} の2引数形式のみを受け付けるため、
       // scale が未指定の場合は 0 を補って必ず2引数形式にする
@@ -73,7 +72,7 @@ export class CodeGenerator {
         const scale = col.scale !== undefined ? col.scale : 0;
         typeStr = `decimal{${col.precision},${scale}}`;
       }
-      
+
       // limit (string) がある場合の処理
       if (col.rails_type === "string" && col.limit !== undefined) {
         typeStr = `string{${col.limit}}`;
@@ -82,10 +81,25 @@ export class CodeGenerator {
       args.push(`${col.name}:${typeStr}`);
     }
 
+    return args;
+  }
+
+  // RailsのScaffoldコマンドを組み立てる
+  public generateRailsScaffold(table: TableInfo): string {
+    const modelName = this.toModelName(table.table_name);
+    const args = this.buildFieldArgs(table);
+
     // API用オプションを付与
     // マイグレーションファイルは rails_post_processor で主キー/外部キー等のパッチを当てる対象なので、
     // --no-migration は付けずに生成させる（生成後 db:migrate で実テーブルも作成される）
     return `bundle exec rails generate scaffold ${modelName} ${args.join(" ")} --api`;
+  }
+
+  // モデルのみのコマンドを組み立てる（帳票など、コントローラー一式が不要な用途向け）
+  public generateModelOnly(table: TableInfo): string {
+    const modelName = this.toModelName(table.table_name);
+    const args = this.buildFieldArgs(table);
+    return `bundle exec rails generate model ${modelName} ${args.join(" ")}`;
   }
 
   // PostgreSQL用のマイグレーションファイルを補正するための情報を出力
