@@ -19,3 +19,8 @@ export interface TableInfo {
   logical_name?: string;
   columns: ColumnInfo[];
 }
+
+// 生成の用途種別。
+// crud: 登録・更新・削除を含む通常生成（従来どおり）
+// readonly: 照会専用。更新系のアクション・ルート・画面部品を生成しない
+export type GenerationKind = "crud" | "readonly";

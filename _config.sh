@@ -25,6 +25,9 @@ OUTPUT_DIR="${MIGRATION_PLATFORM_DIR}/ddl-converter/output"
 # Rails scaffold か migration か (通常は scaffold のままでOK)
 GENERATION_MODE="scaffold"
 
+# 生成の用途種別: crud (通常) / readonly (照会専用。更新系を生成しない)
+GENERATION_KIND="crud"
+
 # リセット時に DB のテーブル・マイグレーション履歴をクリアする対象環境
 # (development に加えて test も db:prepare 時に自動マイグレーションされるため両方クリアする)
 RAILS_ENVS_TO_RESET=("development" "test")

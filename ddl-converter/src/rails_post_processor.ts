@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { TableInfo, ColumnInfo } from "./types";
+import { TableInfo, ColumnInfo, GenerationKind } from "./types";
 import { CodeGenerator } from "./generator";
 import { RailsI18nGenerator } from "./rails_i18n_generator";
 import { RailsTestGenerator } from "./rails_test_generator";
@@ -15,7 +15,7 @@ export class RailsPostProcessor {
   }
 
   // Railsプロジェクトに対してScaffoldを実行し、後処理パッチを適用する
-  public processTable(table: TableInfo) {
+  public processTable(table: TableInfo, kind: GenerationKind = "crud") {
     const modelName = this.generator.toModelName(table.table_name);
     const modelFileName = this.toSnakeCase(modelName) + ".rb";
     const modelFilePath = path.join(this.railsPath, "app", "models", modelFileName);
@@ -31,11 +31,16 @@ export class RailsPostProcessor {
     // 2. マイグレーションファイルの補正
     this.patchMigration(table);
 
+    // 2.5 照会専用の場合は、名前空間化の前にコントローラーから更新系アクションを取り除く
+    if (kind === "readonly") {
+      this.stripWriteActions(table);
+    }
+
     // 3. コントローラーを Api::V1 名前空間へ移動
     this.namespaceController(table);
 
     // 4. routes.rb を Api::V1 名前空間内のルーティングへ修正
-    this.patchRoutes(table);
+    this.patchRoutes(table, kind);
 
     // 5. i18n ロケールファイルの生成（DDL の論理名から）
     const i18nGenerator = new RailsI18nGenerator(this.railsPath);
@@ -43,7 +48,7 @@ export class RailsPostProcessor {
 
     // 6. テストの生成（factory と、バリデーションに対応する model spec）
     const testGenerator = new RailsTestGenerator(this.railsPath);
-    testGenerator.processTable(table);
+    testGenerator.processTable(table, kind);
   }
 
   private toSnakeCase(str: string): string {
@@ -212,6 +217,66 @@ export class RailsPostProcessor {
     }
   }
 
+  // 照会専用（readonly）: scaffold が生成したコントローラーから
+  // 更新系アクション（create / update / destroy）とパラメータメソッドを取り除き、
+  // before_action の対象を show のみに絞る。
+  // 名前空間化の前の素のコントローラーを対象とするが、再実行時など
+  // 既に名前空間化済みのファイルしかない場合はそちらを対象にする。
+  private stripWriteActions(table: TableInfo) {
+    const routeName = this.generator.toRouteName(table.table_name);
+    const controllerFileName = `${routeName}_controller.rb`;
+    const srcPath = path.join(this.railsPath, "app", "controllers", controllerFileName);
+    const destPath = path.join(this.railsPath, "app", "controllers", "api", "v1", controllerFileName);
+    const targetPath = fs.existsSync(srcPath) ? srcPath : destPath;
+
+    if (!fs.existsSync(targetPath)) {
+      console.warn(`Controller file not found for readonly stripping: ${srcPath}`);
+      return;
+    }
+
+    const modelName = this.generator.toModelName(table.table_name);
+    const snakeModelName = this.toSnakeCase(modelName);
+    const content = fs.readFileSync(targetPath, "utf-8");
+
+    if (!/def create/.test(content) && !/def update/.test(content) && !/def destroy/.test(content)) {
+      console.log(`Controller already readonly. Skipping: ${targetPath}`);
+      return;
+    }
+
+    const removeMethods = new Set(["create", "update", "destroy", `${snakeModelName}_params`]);
+    const lines = content.split("\n");
+    const kept: string[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const defMatch = line.match(/^(\s*)def\s+([a-z_0-9]+)\b/);
+      if (defMatch && removeMethods.has(defMatch[2])) {
+        const indent = defMatch[1];
+        // 直前に連続するコメント行（# POST /... 等）も一緒に取り除く
+        while (kept.length > 0 && new RegExp(`^${indent}#`).test(kept[kept.length - 1])) {
+          kept.pop();
+        }
+        // 対応する end まで読み飛ばす
+        i++;
+        while (i < lines.length && lines[i] !== `${indent}end`) {
+          i++;
+        }
+        continue;
+      }
+      kept.push(line);
+    }
+
+    let stripped = kept.join("\n");
+    // before_action の対象を show のみに絞る
+    stripped = stripped.replace(
+      new RegExp(`(before_action\\s+:set_${snakeModelName},\\s+only:\\s*)(%i\\[[^\\]]*\\]|\\[[^\\]]*\\])`),
+      "$1%i[ show ]"
+    );
+
+    fs.writeFileSync(targetPath, stripped, "utf-8");
+    console.log(`Stripped write actions for readonly: ${targetPath}`);
+  }
+
   // rails generate scaffold で生成された素のコントローラー（app/controllers/xxx_controller.rb）を
   // このプロジェクトの規約に合わせて Api::V1 名前空間へ移動する（既存の他APIコントローラーと同じ構成にする）
   private namespaceController(table: TableInfo) {
@@ -266,7 +331,7 @@ export class RailsPostProcessor {
 
   // config/routes.rb: scaffold が追記したトップレベルの resources 定義を
   // Api::V1 名前空間内のルーティングへ移動する
-  private patchRoutes(table: TableInfo) {
+  private patchRoutes(table: TableInfo, kind: GenerationKind = "crud") {
     const routesPath = path.join(this.railsPath, "config", "routes.rb");
     if (!fs.existsSync(routesPath)) {
       console.warn(`routes.rb not found: ${routesPath}`);
@@ -285,7 +350,7 @@ export class RailsPostProcessor {
 
     // トップレベル行を除去した後もなお "resources :xxx" が残っていれば、
     // 既に namespace :v1 内へ移設済みとみなす（冪等性の確保）
-    if (content.includes(`resources :${routeName}\n`)) {
+    if (new RegExp(`resources :${routeName}\\b`).test(content)) {
       console.log(`routes.rb already has resources :${routeName} under namespace :v1. Skipping.`);
       if (hadTopLevel) {
         fs.writeFileSync(routesPath, content, "utf-8");
@@ -304,7 +369,11 @@ export class RailsPostProcessor {
     }
 
     const insertPos = v1NamespaceMatch.index! + v1NamespaceMatch[0].length;
-    content = content.slice(0, insertPos) + `      resources :${routeName}\n\n` + content.slice(insertPos);
+    const resourcesLine =
+      kind === "readonly"
+        ? `      resources :${routeName}, only: [:index, :show]\n\n`
+        : `      resources :${routeName}\n\n`;
+    content = content.slice(0, insertPos) + resourcesLine + content.slice(insertPos);
 
     fs.writeFileSync(routesPath, content, "utf-8");
     console.log(`Moved route for ${routeName} into namespace :v1 in routes.rb.`);

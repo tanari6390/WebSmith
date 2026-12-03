@@ -7,6 +7,7 @@ import { CodeGenerator } from "./generator";
 import { RailsPostProcessor } from "./rails_post_processor";
 import { ReactGenerator } from "./react_generator";
 import { RouteRegistrar } from "./route_registrar";
+import { GenerationKind } from "./types";
 
 function printUsage() {
   console.log("Usage: npm run dev -- -i <input_ddl_path> -o <output_json_path> [options]");
@@ -16,6 +17,7 @@ function printUsage() {
   console.log("  --rails-path       Path to the Rails project root");
   console.log("  --react-path       Path to the React project root");
   console.log("  --mode             Generation mode: 'scaffold' or 'migration' (default: 'scaffold')");
+  console.log("  --kind             Generation kind: 'crud' or 'readonly' (default: 'crud')");
   console.log("  --execute          Actually run commands and apply patches (default: print commands only)");
 }
 
@@ -25,7 +27,7 @@ function main() {
       i: "input",
       o: "output"
     },
-    string: ["input", "output", "rails-path", "react-path", "mode"],
+    string: ["input", "output", "rails-path", "react-path", "mode", "kind"],
     boolean: ["execute"]
   });
 
@@ -37,6 +39,11 @@ function main() {
   const inputPath = path.resolve(argv.input);
   const outputPath = path.resolve(argv.output);
   const mode = argv.mode || "scaffold";
+  const kind = (argv.kind || "crud") as GenerationKind;
+  if (kind !== "crud" && kind !== "readonly") {
+    console.error(`Error: --kind must be 'crud' or 'readonly' (got: ${argv.kind})`);
+    process.exit(1);
+  }
 
   if (!fs.existsSync(inputPath)) {
     console.error(`Error: Input file not found at ${inputPath}`);
@@ -106,7 +113,7 @@ function main() {
           console.log(`Applying Rails post-processing patches (if scaffold files exist in ${railsRoot})...`);
           try {
             const postProcessor = new RailsPostProcessor(railsRoot);
-            postProcessor.processTable(table);
+            postProcessor.processTable(table, kind);
           } catch (err: any) {
             console.error(`Error applying Rails post-processing patches: ${err.message}`);
           }
@@ -118,7 +125,7 @@ function main() {
         console.log(`Generating React files in: ${reactRoot}...`);
         try {
           const reactGenerator = new ReactGenerator(reactRoot);
-          reactGenerator.generate(table);
+          reactGenerator.generate(table, kind);
 
           // 生成した画面を registry.ts / App.tsx へ自動登録し、実際に URL からアクセス可能にする
           console.log(`Registering route for ${table.table_name} in registry.ts / App.tsx...`);
