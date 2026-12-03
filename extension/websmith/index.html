@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>WebSmith コード生成</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: sans-serif; margin: 0; padding: 16px; background: #16181d; color: #e6e6e6; font-size: 13px; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  h3 { font-size: 13px; margin: 18px 0 6px; border-bottom: 1px solid #333; padding-bottom: 4px; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  label { min-width: 130px; opacity: 0.85; }
+  input[type="text"], select { background: #22252c; color: #e6e6e6; border: 1px solid #3a3f4a; border-radius: 6px; padding: 5px 8px; flex: 1; min-width: 180px; }
+  button { background: #2f6fed; color: #fff; border: none; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.secondary { background: #333845; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  pre { background: #101216; border: 1px solid #2c3038; border-radius: 8px; padding: 10px; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+  .hint { opacity: 0.65; font-size: 12px; }
+  .app-item { border: 1px solid #2c3038; border-radius: 8px; padding: 8px; margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #2c3038; padding: 4px 6px; text-align: left; }
+</style>
+</head>
+<body>
+  <h2>WebSmith コード生成</h2>
+  <p class="hint">db_designer で開いているスキーマから DDL と定義ファイルを組み立て、WSL 上の ddl-converter を実行します。実行内容はいつも下の「同等の CLI コマンド」と一致します。</p>
+
+  <h3>接続設定</h3>
+  <div class="row"><label>WSL ディストリビューション</label><input id="distro" type="text" placeholder="例: Ubuntu" /></div>
+  <div class="row"><label>CLI の場所（WSL パス）</label><input id="cliDir" type="text" /></div>
+  <div class="row"><label>作業フォルダ（WSL パス）</label><input id="workDir" type="text" /></div>
+  <div class="row"><button id="checkConn" class="secondary">接続確認</button><span id="connResult" class="hint"></span></div>
+
+  <h3>対象アプリ</h3>
+  <div id="apps"></div>
+  <div class="row">
+    <input id="appName" type="text" placeholder="アプリ名" style="flex:0 1 140px; min-width:120px" />
+    <input id="appRails" type="text" placeholder="Rails パス（WSL）" />
+    <input id="appReact" type="text" placeholder="React パス（WSL）" />
+    <button id="addApp" class="secondary">追加</button>
+  </div>
+  <div class="row"><label>生成先アプリ</label><select id="appSelect"></select></div>
+
+  <h3>生成内容</h3>
+  <div class="row"><label>対象テーブル</label><select id="tableSelect"></select>
+    <button id="reloadSchema" class="secondary">スキーマ再取得</button></div>
+  <div class="row"><label>用途</label>
+    <select id="kindSelect">
+      <option value="crud">登録系（crud）</option>
+      <option value="readonly">照会専用（readonly）</option>
+      <option value="report">帳票（report）</option>
+    </select>
+    <span class="hint">選択したテーブルの用途です。他のテーブルは登録系で生成されます。</span>
+  </div>
+
+  <h3>同等の CLI コマンド</h3>
+  <pre id="commandPreview"></pre>
+  <div class="row"><button id="run">生成を実行</button><span id="runState" class="hint"></span></div>
+
+  <h3>実行結果</h3>
+  <pre id="output">まだ実行していません。</pre>
+
+  <script src="app.js"></script>
+</body>
+</html>
