@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
-import { TableInfo, ColumnInfo } from "./types";
+import { TableInfo, ColumnInfo, GenerationKind } from "./types";
 import { CodeGenerator } from "./generator";
 
 export interface ConverterConfig {
@@ -50,9 +50,9 @@ export class ReactGenerator {
     return {};
   }
 
-  public generate(table: TableInfo) {
+  public generate(table: TableInfo, kind: GenerationKind = "crud") {
     const modelName = this.generator.toModelName(table.table_name);
-    
+
     // フォルダの作成 (例: src/pages/MUser/ 等)
     const outputDir = path.join(this.reactPath, "src", "pages", modelName);
     if (!fs.existsSync(outputDir)) {
@@ -64,27 +64,31 @@ export class ReactGenerator {
     fs.writeFileSync(path.join(outputDir, "types.ts"), typesContent, "utf-8");
 
     // 2. Hookの生成 (hooks/use[ModelName]Api.ts)
-    const hookContent = this.buildHookCode(table);
+    const hookContent = kind === "readonly" ? this.buildReadonlyHookCode(table) : this.buildHookCode(table);
     const hookDir = path.join(outputDir, "hooks");
     if (!fs.existsSync(hookDir)) {
       fs.mkdirSync(hookDir, { recursive: true });
     }
     fs.writeFileSync(path.join(hookDir, `use${modelName}Api.ts`), hookContent, "utf-8");
 
-    // 3. Formコンポーネントの生成 (components/[ModelName]Form.tsx)
-    const formContent = this.buildFormCode(table);
     const compDir = path.join(outputDir, "components");
     if (!fs.existsSync(compDir)) {
       fs.mkdirSync(compDir, { recursive: true });
     }
-    fs.writeFileSync(path.join(compDir, `${modelName}Form.tsx`), formContent, "utf-8");
+
+    // 3. Formコンポーネントの生成 (components/[ModelName]Form.tsx)
+    // 照会専用では編集フォームを生成しない
+    if (kind !== "readonly") {
+      const formContent = this.buildFormCode(table);
+      fs.writeFileSync(path.join(compDir, `${modelName}Form.tsx`), formContent, "utf-8");
+    }
 
     // 4. Tableコンポーネントの生成 (components/[ModelName]Table.tsx)
-    const tableContent = this.buildTableCode(table);
+    const tableContent = this.buildTableCode(table, kind);
     fs.writeFileSync(path.join(compDir, `${modelName}Table.tsx`), tableContent, "utf-8");
 
     // 5. メイン画面の生成 (index.tsx)
-    const indexContent = this.buildIndexCode(table);
+    const indexContent = kind === "readonly" ? this.buildReadonlyIndexCode(table) : this.buildIndexCode(table);
     fs.writeFileSync(path.join(outputDir, "index.tsx"), indexContent, "utf-8");
 
     console.log(`Successfully generated React files for ${modelName} in: ${outputDir}`);
@@ -247,6 +251,63 @@ export function use${modelName}Api(): Use${modelName}ApiResult {
 `;
   }
 
+  // 照会専用 Hookコードの生成（取得のみ。登録・更新・削除は含まない）
+  private buildReadonlyHookCode(table: TableInfo): string {
+    const modelName = this.generator.toModelName(table.table_name);
+    const apiPath = `/v1/${this.generator.toRouteName(table.table_name)}`;
+
+    return `import { useState, useEffect } from 'react';
+import { AxiosError } from 'axios';
+import apiClient from '../../../api/apiClient';
+import type { ${modelName} } from '../types';
+
+interface Use${modelName}ApiResult {
+  dataList: ${modelName}[];
+  isLoading: boolean;
+  error: string | null;
+  fetchData: () => Promise<void>;
+}
+
+/**
+ * ${table.logical_name || modelName} の照会 API を扱うカスタム Hook（読み取り専用）
+ * @returns データリストと取得関数
+ */
+export function use${modelName}Api(): Use${modelName}ApiResult {
+  const [dataList, setDataList] = useState<${modelName}[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await apiClient.get<${modelName}[]>('${apiPath}');
+      setDataList(response.data || []);
+    } catch (err) {
+      if (err instanceof AxiosError) {
+        setError((err.response?.data as { message?: string } | undefined)?.message || err.message || 'データの取得に失敗しました');
+      } else {
+        setError('データの取得に失敗しました');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  return {
+    dataList,
+    isLoading,
+    error,
+    fetchData
+  };
+}
+`;
+  }
+
   // フォームコードの生成
   private buildFormCode(table: TableInfo): string {
     const modelName = this.generator.toModelName(table.table_name);
@@ -404,7 +465,10 @@ ${inputComponents}
   }
 
   // テーブル一覧コードの生成
-  private buildTableCode(table: TableInfo): string {
+  private buildTableCode(table: TableInfo, kind: GenerationKind = "crud"): string {
+    if (kind === "readonly") {
+      return this.buildReadonlyTableCode(table);
+    }
     const modelName = this.generator.toModelName(table.table_name);
     
     // テーブルヘッダーとデータのレンダリング
@@ -500,6 +564,100 @@ ${dataCells}
         )}
       </tbody>
     </table>
+  );
+}
+`;
+  }
+
+  // 照会専用テーブル一覧コードの生成（アクション列を持たない）
+  private buildReadonlyTableCode(table: TableInfo): string {
+    const modelName = this.generator.toModelName(table.table_name);
+
+    const headers = table.columns
+      .map(col => `          <th>{t('fields.${col.name}', { defaultValue: '${col.logical_name || col.name}' })}</th>`)
+      .join("\n");
+
+    const dataCells = table.columns
+      .map(col => {
+        if (col.rails_type === "boolean") {
+          return `            <td>{item.${col.name} ? 'Yes' : 'No'}</td>`;
+        }
+        return `            <td>{item.${col.name}}</td>`;
+      })
+      .join("\n");
+
+    return `import { useTranslation } from 'react-i18next';
+import type { ${modelName} } from '../types';
+
+interface ${modelName}TableProps {
+  data: ${modelName}[];
+}
+
+/**
+ * ${table.logical_name || modelName} の一覧テーブル（照会専用）
+ */
+export function ${modelName}Table({ data }: ${modelName}TableProps) {
+  const { t } = useTranslation(['forms', 'common']);
+
+  return (
+    <table className="standard-table">
+      <thead>
+        <tr>
+${headers}
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((item, idx) => (
+          <tr key={item.id ?? idx}>
+${dataCells}
+          </tr>
+        ))}
+        {data.length === 0 && (
+          <tr>
+            <td colSpan={${table.columns.length}} className="text-center">{t('labels.noData', { ns: 'common', defaultValue: 'データがありません' })}</td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+}
+`;
+  }
+
+  // 照会専用メイン画面コードの生成（一覧のみ。作成・編集導線を持たない）
+  private buildReadonlyIndexCode(table: TableInfo): string {
+    const modelName = this.generator.toModelName(table.table_name);
+    const singularParam = this.generator.toSnakeCase(modelName);
+
+    return `import { useTranslation } from 'react-i18next';
+import { use${modelName}Api } from './hooks/use${modelName}Api';
+import { ${modelName}Table } from './components/${modelName}Table';
+
+/**
+ * ${table.logical_name || modelName} 照会ページ（読み取り専用）
+ */
+export default function ${modelName}Page() {
+  const { t } = useTranslation(['pages', 'common']);
+  const { dataList, isLoading, error } = use${modelName}Api();
+
+  return (
+    <div style={{ padding: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+        <h2>{t('titles.management', { item: t('resources.${singularParam}', { defaultValue: '${table.logical_name || modelName}' }) })}</h2>
+      </div>
+
+      {error && <div className="alert alert-danger" style={{ marginBottom: '24px' }}>{error}</div>}
+
+      {isLoading ? (
+        <div>{t('status.loading', { ns: 'common', defaultValue: '読み込み中...' })}</div>
+      ) : (
+        <div style={{ background: '#fff', borderRadius: '8px', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflowX: 'auto' }}>
+          <${modelName}Table
+            data={dataList}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 `;

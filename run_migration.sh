@@ -57,6 +57,7 @@ run_ddl_converter() {
     -i "/input/${DDL_BASENAME}" \
     -o "/output/${OUTPUT_JSON_NAME}" \
     --mode "${GENERATION_MODE}" \
+    --kind "${GENERATION_KIND:-crud}" \
     --rails-path /rails \
     --react-path /react \
     --execute
