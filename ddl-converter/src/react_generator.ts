@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { TableInfo, ColumnInfo, GenerationKind } from "./types";
 import { CodeGenerator } from "./generator";
+import { ReactI18nGenerator } from "./react_i18n_generator";
 
 export interface ConverterConfig {
   components?: {
@@ -90,6 +91,10 @@ export class ReactGenerator {
     // 5. メイン画面の生成 (index.tsx)
     const indexContent = kind === "readonly" ? this.buildReadonlyIndexCode(table) : this.buildIndexCode(table);
     fs.writeFileSync(path.join(outputDir, "index.tsx"), indexContent, "utf-8");
+
+    // 6. i18n ロケール資源ファイルの生成・追記（src/locales/<lng>/<ns>.json）
+    const i18nGenerator = new ReactI18nGenerator(this.reactPath);
+    i18nGenerator.processTable(table, kind);
 
     console.log(`Successfully generated React files for ${modelName} in: ${outputDir}`);
   }
