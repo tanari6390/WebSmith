@@ -121,6 +121,21 @@ export class RailsPostProcessor {
       patch += `\n  # Validations\n${validations.join("\n")}\n`;
     }
 
+    // enum 定義の追加（定義ファイルで指定された列のみ）
+    const enums: string[] = [];
+    for (const col of table.columns) {
+      if (col.enum_entries && col.enum_entries.length > 0) {
+        const pairs = col.enum_entries
+          .map((e) => `${e.key}: ${typeof e.value === "number" ? e.value : JSON.stringify(String(e.value))}`)
+          .join(", ");
+        enums.push(`  enum :${col.name}, { ${pairs} }`);
+      }
+    }
+
+    if (enums.length > 0) {
+      patch += `\n  # Enums\n${enums.join("\n")}\n`;
+    }
+
     // アソシエーション（外部キー）の追加
     const associations: string[] = [];
     for (const col of table.columns) {

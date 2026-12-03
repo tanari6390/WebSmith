@@ -46,7 +46,12 @@ node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> 
 
 # 照会専用として生成する場合 (更新系を生成しない。run_migration.sh 経由では _config.sh の GENERATION_KIND で指定)
 node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> --react-path <Reactルート> --kind readonly --execute
+
+# 定義ファイルを使う場合 (DDL に書けない情報: テーブル単位の種別・ラベル上書き・enum)
+node dist/index.js -i <DDLパス> -o <JSONパス> --rails-path <Railsルート> --react-path <Reactルート> --definition <定義YAMLパス> --execute
 ```
+
+定義ファイル (YAML) の形式は `ddl-converter/test/sample_definition.yml` を参照。`tables.<テーブル>.kind` は `--kind` より優先され、1回の実行で crud と readonly を混在できる。`label` はテーブル・列の論理名を上書きし、Rails / React 両方の i18n に反映される。`columns.<列>.enum`（key / value / label のリスト）は Rails モデルの `enum` 定義と、ロケールファイルの `enums` セクションを生成する。
 
 - **Rails側で自動で行われる処理**:
   - `bundle exec rails generate scaffold` の自動実行

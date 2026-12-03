@@ -1,0 +1,14 @@
+# 定義ファイルのサンプル（--definition で指定）
+# DDL に書けない情報（用途種別・論理名の上書き・enum）を担う。
+tables:
+  m_users:
+    # このテーブルだけ照会専用にする（--kind の指定より優先される）
+    kind: readonly
+    columns:
+      is_active:
+        enum:
+          - { key: inactive, value: "0", label: 無効 }
+          - { key: active, value: "1", label: 有効 }
+  m_roles:
+    # テーブル論理名を DDL のコメントより優先して上書きする
+    label: 役割マスタ（定義ファイル上書き）

@@ -9,7 +9,8 @@
     "dev": "ts-node src/index.ts"
   },
   "dependencies": {
-    "minimist": "^1.2.8"
+    "minimist": "^1.2.8",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/minimist": "^1.2.5",
