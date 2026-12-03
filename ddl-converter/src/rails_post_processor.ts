@@ -3,6 +3,7 @@ import * as path from "path";
 import { TableInfo, ColumnInfo } from "./types";
 import { CodeGenerator } from "./generator";
 import { RailsI18nGenerator } from "./rails_i18n_generator";
+import { RailsTestGenerator } from "./rails_test_generator";
 
 export class RailsPostProcessor {
   private railsPath: string;
@@ -39,6 +40,10 @@ export class RailsPostProcessor {
     // 5. i18n ロケールファイルの生成（DDL の論理名から）
     const i18nGenerator = new RailsI18nGenerator(this.railsPath);
     i18nGenerator.processTable(table);
+
+    // 6. テストの生成（factory と、バリデーションに対応する model spec）
+    const testGenerator = new RailsTestGenerator(this.railsPath);
+    testGenerator.processTable(table);
   }
 
   private toSnakeCase(str: string): string {
